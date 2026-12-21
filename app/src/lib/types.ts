@@ -172,4 +172,64 @@ export interface Curso {
   origen: { codigo: string; nombre: string };
   nivel: { inicio: string; meta: string };
   app?: { identificador: string; binario: string };
+  /** Códigos de flag-icons de las dos banderas de la carta. */
+  banderas?: { origen: string; objetivo: string };
+  /** montando (Claude la prepara), nivel (falta el iceberg y el test) o lista. */
+  estado?: "montando" | "nivel" | "lista";
+  /** Equivalencia de cada nivel MCER con el examen propio del idioma (JLPT, HSK…). */
+  equivalencias?: Record<string, string>;
+}
+
+/** Una carta de la biblioteca: academia.json más lo que calcula la app. */
+export interface Academia extends Curso {
+  ruta: string;
+  dias: number;
+  /** Carpeta del repositorio de la que se copió (cursos de antes de la biblioteca). */
+  importada_de?: string;
+  estado: "montando" | "nivel" | "lista";
+}
+
+export interface Biblioteca {
+  outputs: string | null;
+  academias: Academia[];
+  abierta: string | null;
+  ultima: string | null;
+  /** Cursos del repositorio clonado que aún no están en outputs/. */
+  por_importar: { id: string; nombre: string; ruta: string }[];
+}
+
+export interface EstadoMontaje {
+  academia: Academia;
+  pasos: Record<"idioma" | "escritura" | "curriculo" | "vocabulario" | "gramatica" | "iceberg" | "test", boolean>;
+  corriendo: boolean;
+  lineas: string[];
+  fin: { ok: boolean; codigo: number | null; coste_usd: number | null; resultado: string } | null;
+  problemas: string[];
+}
+
+export interface PuntoIceberg {
+  id: string;
+  foco?: string;
+  titulo: string;
+  ejemplo?: string;
+}
+
+export interface Iceberg {
+  niveles: { nivel: string; equivalencia?: string; descripcion?: string; puntos: PuntoIceberg[] }[];
+  conocidos?: string[];
+  nivel_elegido?: string;
+}
+
+export interface PreguntaTest {
+  nivel: string;
+  texto: string;
+  lectura?: string;
+  pregunta: string;
+  opciones: string[];
+}
+
+export interface ResultadoTest {
+  niveles: { nivel: string; aciertos: number; total: number }[];
+  recomendado: string;
+  soluciones: { correcta: number; explicacion?: string }[];
 }

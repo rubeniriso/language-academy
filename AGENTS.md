@@ -22,6 +22,8 @@ Todo lo que sigue está escrito para el curso de turco desde español, que vive 
 
 Un idioma nuevo se prepara siempre con [docs/nuevo-idioma.md](docs/nuevo-idioma.md) (`/nuevo-idioma`). Al trabajar en un curso, las rutas de este archivo (`analitica/`, `dia-NN/`, `programa/`…) son relativas a la carpeta del curso.
 
+La app ahora abre una biblioteca de academias en `outputs/<origen>-<objetivo>/` ([docs/academias.md](docs/academias.md)): primero el idioma del alumno, después el que aprende (`outputs/es-tr` es este curso de turco). Es el orden contrario al de `cursos/`. `outputs/` no está en el repositorio. Una academia nueva la monta Claude desde la app con [docs/comandos/nueva-academia.md](docs/comandos/nueva-academia.md). Al trabajar en una academia de `outputs/`, las rutas son relativas a su carpeta y valen estas mismas reglas, con su `academia.json` en lugar de `curso.json`.
+
 ## Comandos
 
 Los mismos tres comandos en Claude Code (`.claude/commands/`) y en Cursor con cualquier modelo (`.cursor/commands/`). Los dos remiten a los pasos de [docs/comandos/](docs/comandos/), que son los que mandan. Un agente sin comandos puede leer esos archivos directamente.

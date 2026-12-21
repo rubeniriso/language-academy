@@ -1,5 +1,5 @@
 fn main() {
-    // `npm run curso` compila con LA_CURSO=<id>: el ejecutable busca ese curso (src/lib.rs).
-    println!("cargo:rerun-if-env-changed=LA_CURSO");
+    // docs/comandos/nueva-academia.md va dentro del ejecutable (src/claude.rs).
+    println!("cargo:rerun-if-changed=../../docs/comandos/nueva-academia.md");
     tauri_build::build()
 }

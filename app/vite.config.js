@@ -7,7 +7,7 @@ import fs from "node:fs";
 import path from "node:path";
 
 const host = process.env.TAURI_DEV_HOST;
-// La carpeta del curso: la de LANGUAGE_ACADEMY_CURSO (npm run curso) o la raíz del repo (turco).
+// La carpeta que se sirve en el navegador: LANGUAGE_ACADEMY_CURSO (p. ej. ../outputs/es-tr) o la raíz del repo (turco).
 const REPO = path.resolve(process.cwd(), process.env.LANGUAGE_ACADEMY_CURSO ?? "..");
 const PERMITIDO = /^(?:(dias|analitica|programa|gramatica|dia-\d+(?:-\d+)?|output)\/[\p{L}\p{N}_\-./ ]+|curso\.json|curriculo\.json)$/u;
 

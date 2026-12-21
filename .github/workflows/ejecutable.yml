@@ -1,15 +1,10 @@
-name: Ejecutable de un curso
+name: Ejecutable
 
-# A mano, desde Actions → «Ejecutable de un curso» → Run workflow.
-# Compila la app para el curso elegido en Linux (.deb, .rpm, AppImage) y en Windows (.exe y .msi)
-# y deja los instaladores como artefactos del run.
+# A mano, desde Actions → «Ejecutable» → Run workflow.
+# Compila la app (una para todas las academias) en Linux (.deb, .rpm, AppImage) y en Windows
+# (.exe y .msi) y deja los instaladores como artefactos del run.
 on:
   workflow_dispatch:
-    inputs:
-      curso:
-        description: "Carpeta o id del curso: tr-es (la raíz), de-es (cursos/de-es)…"
-        required: true
-        default: tr-es
 
 jobs:
   compilar:
@@ -42,14 +37,13 @@ jobs:
         with:
           workspaces: app/src-tauri
       - run: npm install
-      - run: npm run curso -- "$CURSO" build -- --bundles "$BUNDLES"
+      - run: npm run tauri build -- --bundles "$BUNDLES"
         shell: bash
         env:
-          CURSO: ${{ inputs.curso }}
           BUNDLES: ${{ matrix.bundles }}
       - uses: actions/upload-artifact@v4
         with:
-          name: ${{ inputs.curso }}-${{ matrix.nombre }}
+          name: language-academy-${{ matrix.nombre }}
           path: |
             app/src-tauri/target/release/bundle/deb/*.deb
             app/src-tauri/target/release/bundle/rpm/*.rpm

@@ -1,7 +1,8 @@
-//! Lectura del contenido de un curso: curso.json, dias/NN/dia.json, analitica/ y programa/.
+//! Lectura del contenido de una academia: academia.json, dias/NN/dia.json, analitica/ y programa/.
 //!
-//! Un curso es una carpeta con curso.json y dias/. El turco está en la raíz del
-//! repositorio; los demás, en cursos/<objetivo>-<origen>/ (docs/nuevo-idioma.md).
+//! Una academia es una carpeta de outputs/<origen>-<objetivo>/ (biblioteca.rs). Las carpetas
+//! antiguas del repositorio (la raíz y cursos/<objetivo>-<origen>/) tienen curso.json, que se
+//! lee igual.
 
 use base64::Engine;
 use serde::Serialize;
@@ -9,40 +10,14 @@ use serde_json::{Map, Value};
 use std::fs;
 use std::path::{Component, Path, PathBuf};
 
-/// Un curso válido tiene curso.json (o, como antes, AGENTS.md) y la carpeta dias/.
-pub fn es_repo(p: &Path) -> bool {
-    (p.join("curso.json").is_file() || p.join("AGENTS.md").is_file()) && p.join("dias").is_dir()
-}
-
-/// Id del curso de una carpeta (campo `id` de curso.json). Sin curso.json, el turco de siempre.
-pub fn id_curso(p: &Path) -> String {
-    leer_json(&p.join("curso.json"))
-        .ok()
-        .and_then(|v| v["id"].as_str().map(str::to_string))
-        .unwrap_or_else(|| "tr-es".into())
-}
-
-/// Busca el curso subiendo desde `desde`. Con `id`, solo vale ese curso: la carpeta
-/// misma o `cursos/<id>/` dentro de un antecesor (el repositorio clonado).
-pub fn buscar_curso(desde: &Path, id: Option<&str>) -> Option<PathBuf> {
-    desde.ancestors().find_map(|p| match id {
-        None => es_repo(p).then(|| p.to_path_buf()),
-        Some(id) if es_repo(p) && id_curso(p) == id => Some(p.to_path_buf()),
-        Some(id) => {
-            let c = p.join("cursos").join(id);
-            es_repo(&c).then_some(c)
-        }
-    })
-}
-
 fn leer_json(p: &Path) -> Result<Value, String> {
     let s = fs::read_to_string(p).map_err(|e| format!("{}: {e}", p.display()))?;
     serde_json::from_str(&s).map_err(|e| format!("{}: {e}", p.display()))
 }
 
-/// curso.json, con lo mínimo si falta: el turco desde español, como antes de haber cursos.
+/// academia.json (o curso.json, en las carpetas antiguas), con lo mínimo si falta: el turco desde español, como antes de haber cursos.
 pub fn leer_curso(repo: &Path) -> Value {
-    leer_json(&repo.join("curso.json")).unwrap_or_else(|_| {
+    leer_json(&repo.join("academia.json")).or_else(|_| leer_json(&repo.join("curso.json"))).unwrap_or_else(|_| {
         serde_json::json!({
             "formato": "language-academy/curso@1",
             "id": "tr-es",
@@ -373,12 +348,6 @@ mod tests {
     }
 
     #[test]
-    fn encuentra_el_repo() {
-        assert_eq!(buscar_curso(Path::new(env!("CARGO_MANIFEST_DIR")), None), Some(repo()));
-        assert_eq!(buscar_curso(Path::new(env!("CARGO_MANIFEST_DIR")), Some("tr-es")), Some(repo()));
-    }
-
-    #[test]
     fn correccion_del_dia_1() {
         let c = leer_correccion(&repo(), 1, None).expect("dia-01/correccion-dia-01.json");
         assert_eq!(c["dia"], 1);
@@ -495,22 +464,5 @@ mod tests {
         let mut v = vec!["Zeit", "apfel", "Baum"];
         v.sort_by_key(|s| clave(s, &curso));
         assert_eq!(v, vec!["apfel", "Baum", "Zeit"]);
-    }
-
-    #[test]
-    fn busca_el_curso_por_id() {
-        let base = std::env::temp_dir().join(format!("la-cursos-{}", std::process::id()));
-        let de = base.join("cursos/de-es");
-        fs::create_dir_all(de.join("dias")).unwrap();
-        fs::create_dir_all(base.join("dias")).unwrap();
-        fs::write(de.join("curso.json"), r#"{"id":"de-es"}"#).unwrap();
-        fs::write(base.join("curso.json"), r#"{"id":"tr-es"}"#).unwrap();
-        let dentro = de.join("dias");
-        assert_eq!(buscar_curso(&base, Some("de-es")), Some(de.clone()));
-        assert_eq!(buscar_curso(&dentro, Some("de-es")), Some(de.clone()));
-        assert_eq!(buscar_curso(&dentro, Some("tr-es")), Some(base.clone()));
-        assert_eq!(buscar_curso(&base, None), Some(base.clone()));
-        assert_eq!(buscar_curso(&base, Some("fr-es")), None);
-        fs::remove_dir_all(&base).unwrap();
     }
 }

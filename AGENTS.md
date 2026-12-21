@@ -126,6 +126,8 @@ Cada día lleva una guía que se lee entre la historia y los ejercicios. Va en `
 
 ## Corrección por JSON (app de escritorio)
 
+Desde la app también se puede pedir sin pegar nada: paso «Corrección» → «Corregir con Claude» lanza Claude Code en la academia con estas reglas y los pasos de `/corregir` y `/nuevo-dia` ([docs/academias.md](docs/academias.md)). Ahí no hay nadie en el chat: Claude no pregunta, escribe los archivos y responde corto.
+
 Cuando Rubén pega un `respuestas-dia-NN.json` en el chat, se corrige con `dia-NN/soluciones.json` (o `dias/NN/dia.json` cuando exista) y se devuelve un `correccion-dia-NN.json` con nota de 0 a 10. El formato exacto de los tres archivos está en [docs/formato-json.md](docs/formato-json.md). Las mismas reglas de niveles y fallos de arriba se aplican igual.
 
 Para que la app enseñe la corrección:

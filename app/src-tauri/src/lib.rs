@@ -21,6 +21,21 @@ struct App {
     datos: PathBuf,
     /// Montajes con Claude, por id de academia.
     montajes: Mutex<HashMap<String, claude::Compartido>>,
+    /// Corrección o día nuevo pedido a Claude desde la academia abierta (uno a la vez).
+    trabajo_dia: Mutex<Option<TrabajoDia>>,
+}
+
+/// Qué se le pidió a Claude sobre un día, y su salida.
+struct TrabajoDia {
+    academia: PathBuf,
+    dia: i64,
+    extra: Option<i64>,
+    corregir: bool,
+    siguiente: bool,
+    /// Días que había al lanzar, para saber cuál es el nuevo.
+    dias_antes: Vec<(i64, Option<i64>)>,
+    desde: std::time::SystemTime,
+    m: claude::Compartido,
 }
 
 type R<T> = Result<T, String>;
@@ -184,7 +199,7 @@ fn montar_academia(app: State<App>, id: String) -> R<()> {
         return Err("Ya se está montando.".into());
     }
     let continuar = dir.join("idioma.md").exists();
-    claude::lanzar(&bin, &dir, &claude::encargo(&a, continuar), m)
+    claude::lanzar(&bin, &dir, &claude::encargo(&a, continuar), claude::NUEVA_ACADEMIA, m)
 }
 
 #[tauri::command]
@@ -428,6 +443,103 @@ fn export_respuestas(
     Ok(s)
 }
 
+// ── Corrección y día siguiente con Claude Code ──
+
+fn dias_de(r: &Path) -> Vec<(i64, Option<i64>)> {
+    repo::listar_dias(r).map(|v| v.into_iter().map(|d| (d.dia, d.extra)).collect()).unwrap_or_default()
+}
+
+/// Deja `respuestas` (el JSON que acaba de exportar la app) en `respuestas/` de la academia y
+/// lanza Claude Code allí para que corrija la hoja (`corregir`) y/o escriba el día siguiente
+/// (`siguiente`), con las reglas de AGENTS.md y los pasos de docs/comandos/.
+#[tauri::command]
+fn pedir_dia(
+    app: State<App>,
+    dia: i64,
+    extra: Option<i64>,
+    respuestas: String,
+    corregir: bool,
+    siguiente: bool,
+    indicaciones: Option<String>,
+) -> R<()> {
+    if !corregir && !siguiente {
+        return Err("No hay nada que pedir.".into());
+    }
+    let r = app.repo()?;
+    let mut t = app.trabajo_dia.lock().unwrap();
+    if t.as_ref().is_some_and(|t| t.m.lock().unwrap().hijo.is_some()) {
+        return Err("Claude ya está trabajando en un día. Espera a que termine o cancélalo.".into());
+    }
+    serde_json::from_str::<Value>(&respuestas).map_err(|e| format!("Las respuestas no son un JSON válido: {e}"))?;
+    if siguiente && !corregir && correccion(&app, &r, dia, extra)?.is_none() {
+        return Err("Este día aún no está corregido: primero hay que corregir la hoja.".into());
+    }
+    let (bin, _) = claude::detectar().ok_or("No encuentro Claude Code. Instálalo e inicia sesión (claude en una terminal), o exporta el JSON y pégalo en el chat.")?;
+    let nn = repo::carpeta_dia(dia, extra);
+    let rel = format!("respuestas/respuestas-dia-{nn}.json");
+    let ruta = r.join(&rel);
+    std::fs::create_dir_all(ruta.parent().unwrap()).map_err(err)?;
+    std::fs::write(&ruta, &respuestas).map_err(|e| format!("{}: {e}", ruta.display()))?;
+    let m = claude::Compartido::default();
+    let prompt = claude::encargo_dia(&nn, &rel, corregir, siguiente, indicaciones.as_deref().unwrap_or(""));
+    claude::lanzar(&bin, &r, &prompt, &claude::instrucciones_dia(), m.clone())?;
+    app.db.lock().unwrap().evento("pedir_dia", Some(repo::clave_dia(dia, extra)), &json!({ "corregir": corregir, "siguiente": siguiente }).to_string()).map_err(err)?;
+    *t = Some(TrabajoDia { academia: r.clone(), dia, extra, corregir, siguiente, dias_antes: dias_de(&r), desde: std::time::SystemTime::now(), m });
+    Ok(())
+}
+
+/// Dónde va Claude con el día pedido. Al terminar dice si hay corrección nueva y qué día se
+/// escribió. Si Claude dejó la corrección en dia-NN/, se quita la importada a mano, que la taparía.
+#[tauri::command]
+fn estado_pedir_dia(app: State<App>) -> R<Value> {
+    let r = app.repo.lock().unwrap().clone();
+    let t = app.trabajo_dia.lock().unwrap();
+    let Some(t) = t.as_ref().filter(|t| Some(&t.academia) == r.as_ref()) else {
+        return Ok(Value::Null);
+    };
+    let (lineas, fin, corriendo) = {
+        let g = t.m.lock().unwrap();
+        let n = g.lineas.len();
+        (g.lineas[n.saturating_sub(60)..].to_vec(), g.fin.clone(), g.hijo.is_some())
+    };
+    let mut corregido = false;
+    let mut nuevo = Value::Null;
+    if !corriendo && fin.is_some() {
+        let oficial = &repo::rutas_correccion(&t.academia, t.dia, t.extra)[0];
+        let reciente = std::fs::metadata(oficial).and_then(|m| m.modified()).is_ok_and(|m| m >= t.desde);
+        if t.corregir && reciente && repo::leer_correccion(&t.academia, t.dia, t.extra).is_some() {
+            corregido = true;
+            app.db.lock().unwrap().borrar_correccion(repo::clave_dia(t.dia, t.extra)).map_err(err)?;
+        }
+        if t.siguiente {
+            nuevo = dias_de(&t.academia)
+                .into_iter()
+                .filter(|d| !t.dias_antes.contains(d))
+                .max()
+                .map(|(dia, extra)| json!({ "dia": dia, "extra": extra }))
+                .unwrap_or(Value::Null);
+        }
+    }
+    Ok(json!({
+        "dia": t.dia,
+        "extra": t.extra,
+        "corregir": t.corregir,
+        "siguiente": t.siguiente,
+        "corriendo": corriendo,
+        "lineas": lineas,
+        "fin": fin,
+        "corregido": corregido,
+        "nuevo": nuevo,
+    }))
+}
+
+#[tauri::command]
+fn cancelar_pedir_dia(app: State<App>) {
+    if let Some(t) = app.trabajo_dia.lock().unwrap().as_ref() {
+        claude::cancelar(&t.m);
+    }
+}
+
 // ── Repaso espaciado (tipo Anki) ──
 
 #[tauri::command]
@@ -501,6 +613,7 @@ pub fn run() {
                 outputs: Mutex::new(localizar_outputs(&aj)),
                 datos,
                 montajes: Mutex::new(HashMap::new()),
+                trabajo_dia: Mutex::new(None),
             };
             // Para desarrollar con una carpeta concreta: se abre sin pasar por la biblioteca.
             if let Some(c) = std::env::var_os("LANGUAGE_ACADEMY_CURSO").map(PathBuf::from) {
@@ -543,6 +656,9 @@ pub fn run() {
             save_respuesta,
             log_evento,
             export_respuestas,
+            pedir_dia,
+            estado_pedir_dia,
+            cancelar_pedir_dia,
             get_correccion,
             import_correccion,
             delete_correccion,

@@ -11,6 +11,7 @@
   import Ejercicios from "#lib/components/Ejercicios.svelte";
   import Markdown from "#lib/components/Markdown.svelte";
   import Correccion from "#lib/components/Correccion.svelte";
+  import ClaudeDia from "#lib/components/ClaudeDia.svelte";
   import { etiquetaDia } from "#lib/api.ts";
 
   type Paso = "intro" | "historia" | "guia" | "ejercicios" | "correccion";
@@ -115,9 +116,15 @@
   const porAprender = $derived(vocab.filter((v) => !dominadas.tiene(v.lema)).length);
   const glosa = $derived(new Map(vocab.map((v) => [v.lema, v.es])));
 
-  async function exportar() {
+  function minutos() {
     anotarTiempo();
-    const mins = Object.fromEntries(Object.entries(tiempos).map(([k, ms]) => [k, Math.round(ms / 60000)]));
+    return Object.fromEntries(Object.entries(tiempos).map(([k, ms]) => [k, Math.round(ms / 60000)]));
+  }
+  /** El respuestas-dia-NN.json de ahora, para dárselo a Claude desde la app. */
+  const jsonRespuestas = () => api.exportar(partes.dia, minutos(), [...dominadas.nuevas], undefined, partes.extra);
+
+  async function exportar() {
+    const mins = minutos();
     const nombre = `respuestas-dia-${partes.extra ? `${String(partes.dia).padStart(2, "0")}-${partes.extra}` : String(partes.dia).padStart(2, "0")}.json`;
     try {
       const r = await api.guardarComo(
@@ -132,9 +139,7 @@
   }
 
   async function copiar() {
-    anotarTiempo();
-    const mins = Object.fromEntries(Object.entries(tiempos).map(([k, ms]) => [k, Math.round(ms / 60000)]));
-    await navigator.clipboard.writeText(await api.exportar(partes.dia, mins, [...dominadas.nuevas], undefined, partes.extra));
+    await navigator.clipboard.writeText(await jsonRespuestas());
     aviso = "JSON copiado. Pégalo en el chat con Claude o Cursor.";
   }
 
@@ -236,13 +241,21 @@
     </div>
   {:else if paso === "correccion"}
     <div class="ex">
+      {#if api.enTauri}
+        <ClaudeDia dia={partes.dia} extra={partes.extra} corregido={!!corr} respuestas={jsonRespuestas} oncambio={() => cargarCorreccion()} />
+      {/if}
       <Correccion {dia} extra={partes.extra} {corr} {respuestas} oncambio={() => cargarCorreccion()} />
     </div>
   {:else}
     <div class="ex" data-zona="Ejercicios">
       <Ejercicios dia={partes.dia} extra={partes.extra} bloques={dia.ejercicios} historia={dia.historia} bind:respuestas />
       <div class="actions">
-        <button class="btn primary" onclick={exportar}>⇩ Exportar respuestas (.json)</button>
+        {#if api.enTauri}
+          <button class="btn primary" onclick={() => ir("correccion")}>Enviar a Claude →</button>
+          <button class="btn" onclick={exportar}>⇩ Exportar respuestas (.json)</button>
+        {:else}
+          <button class="btn primary" onclick={exportar}>⇩ Exportar respuestas (.json)</button>
+        {/if}
         <button class="btn" onclick={copiar}>Copiar JSON</button>
         <span class="sub" style="margin:0">{rellenas} de {total} rellenas</span>
       </div>

@@ -2,7 +2,7 @@
 // En `npm run dev` abierto en un navegador normal, lee el repo por /repo/ (vite.config.js)
 // y guarda lo del alumno en localStorage, para poder probar la interfaz sin compilar Rust.
 
-import type { Biblioteca, Correccion, Curso, EstadoMontaje, Iceberg, PreguntaTest, ResultadoTest, Dia, DiaCorregido, DiaResumen, Dialogo, Gramatica, Progreso, Tema } from "./types";
+import type { Biblioteca, Correccion, Curso, EstadoMontaje, EstadoPedirDia, Iceberg, PreguntaTest, ResultadoTest, Dia, DiaCorregido, DiaResumen, Dialogo, Gramatica, Progreso, Tema } from "./types";
 import * as srs from "./srs";
 import type { Cola, Mazo, NuevaTarjeta, Opciones, Reloj, Resumen } from "./srs";
 
@@ -167,6 +167,11 @@ export const api = {
   cancelarMontaje: (id: string): Promise<void> => invoke("cancelar_montaje", { id }),
   estadoMontaje: (id: string): Promise<EstadoMontaje> => invoke("estado_montaje", { id }),
   instrucciones: (id: string): Promise<string> => invoke("instrucciones_academia", { id }),
+  /** Pasa las respuestas a Claude Code para que corrija la hoja y/o escriba el día siguiente. */
+  pedirDia: (dia: number, extra: number | null, respuestas: string, corregir: boolean, siguiente: boolean, indicaciones: string): Promise<void> =>
+    invoke("pedir_dia", { ...tauriDia(dia, extra), respuestas, corregir, siguiente, indicaciones }),
+  estadoPedirDia: (): Promise<EstadoPedirDia | null> => (enTauri ? invoke("estado_pedir_dia") : Promise.resolve(null)),
+  cancelarPedirDia: (): Promise<void> => invoke("cancelar_pedir_dia"),
   textoAcademia: (id: string, archivo: "escritura.md" | "idioma.md"): Promise<string | null> => invoke("texto_academia", { id, archivo }),
   iceberg: (id: string): Promise<Iceberg> => invoke("get_iceberg", { id }),
   test: (id: string): Promise<{ instrucciones?: string; preguntas: PreguntaTest[] }> => invoke("get_test", { id }),

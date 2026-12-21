@@ -19,7 +19,8 @@ La app abre una **biblioteca de academias**. Cada academia es una carpeta `outpu
 | `analitica/`, `programa/estado.json` | Nivel vivo, fallos y focos, como en el turco | La app al elegir nivel; luego `/corregir` y `/nuevo-dia` |
 | `dias/NN/dia.json`, `dia-NN/` | Los días | `/nuevo-dia` |
 | `academia.db` | SQLite del alumno: respuestas, correcciones importadas, repaso SRS, dominadas | La app |
-| `.montaje/registro.jsonl` | Todo lo que dijo Claude al montarla | La app |
+| `.montaje/registro.jsonl` | Todo lo que dijo Claude al montarla, corregir o escribir un día | La app |
+| `respuestas/respuestas-dia-NN.json` | La hoja que la app le pasa a Claude al pedir la corrección desde el paso «Corrección» | La app |
 
 ## Crear una academia
 
@@ -37,6 +38,10 @@ La app abre una **biblioteca de academias**. Cada academia es una carpeta `outpu
 4. **Nivel.** Si hay `escritura.md`, se enseña primero. Después el **iceberg**: el alumno marca lo que reconoce y toca el nivel en el que se siente cómodo. Luego el **test** de 20 preguntas, que corrige la app sola: un nivel se supera con 3 de 4 y se recomienda el primero que no se supera. El alumno elige entre su nivel y el recomendado.
 5. **Nivel vivo.** Lo marcado en el iceberg nace en «medio»; lo no marcado, en «desconocido». Los puntos del currículo que no están en el iceberg nacen en «medio» si son de un nivel por debajo del elegido. Los focos son lo que no está en «medio» hasta dos niveles por encima. Se escribe `analitica/progreso.json`, `analitica/fallos.json` y `programa/estado.json`, y la academia pasa a `lista`.
 6. **Día 1.** Con `/nuevo-dia` en Claude Code o Cursor, en la carpeta de la academia.
+
+## Corregir y pedir el día siguiente desde la app
+
+En el paso «Corrección» de un día (o con «Enviar a Claude» al final de los ejercicios), la app guarda la hoja en `respuestas/respuestas-dia-NN.json` y lanza Claude Code en la carpeta de la academia, igual que el montaje: `claude -p`, sin `Bash`, con AGENTS.md, docs/formato-json.md y los pasos de `/corregir` y `/nuevo-dia` dentro del ejecutable. Claude escribe `dia-NN/correccion-dia-NN.json`, la analítica y, si se pidió, `dias/NN/dia.json` del día siguiente. Una caja de texto opcional pasa indicaciones para esa vez («la historia, la mitad de larga»). Al terminar, la corrección aparece en el paso y hay un enlace al día nuevo. Si había una corrección importada a mano, la de Claude la sustituye. Sin Bash no se generan PDF ni HTML: la app lee el JSON.
 
 Sin Claude Code, «Copiar instrucciones» da el mismo texto para pegarlo en Cursor u otro agente abierto en la carpeta. La biblioteca ve la academia cuando el agente termina.
 

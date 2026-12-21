@@ -14,6 +14,51 @@ use std::sync::{Arc, Mutex};
 /// la app no esté junto al repositorio.
 pub const NUEVA_ACADEMIA: &str = include_str!("../../../docs/comandos/nueva-academia.md");
 
+/// Lo que necesita Claude para corregir una hoja y escribir el día siguiente: las reglas del
+/// proyecto, los formatos JSON y los pasos de /corregir y /nuevo-dia. También van dentro del
+/// ejecutable, porque la carpeta de la academia no tiene docs/.
+const AGENTS: &str = include_str!("../../../AGENTS.md");
+const FORMATO_JSON: &str = include_str!("../../../docs/formato-json.md");
+const CORREGIR: &str = include_str!("../../../docs/comandos/corregir.md");
+const NUEVO_DIA: &str = include_str!("../../../docs/comandos/nuevo-dia.md");
+
+/// Instrucciones de sistema para el trabajo de un día.
+pub fn instrucciones_dia() -> String {
+    format!(
+        "{AGENTS}\n\n---\n\n# Formatos JSON (docs/formato-json.md)\n\n{FORMATO_JSON}\n\n---\n\n{CORREGIR}\n\n---\n\n{NUEVO_DIA}\n\n---\n\n\
+         # Desde la app\n\n\
+         Te lanza la app de escritorio, sin nadie al otro lado del chat: no hagas preguntas, decide con las reglas de arriba. \
+         No puedes ejecutar comandos, así que no uses los .py ni generes PDF ni HTML: escribe los JSON directamente \
+         (el día nuevo, en `dias/NN/dia.json` con el formato `dia.json`, cada palabra de la historia con su lema y su traducción en contexto). \
+         La app enseña lo que dejes en los archivos. Tu respuesta final es corta: nota, error más frecuente, foco siguiente y, si escribiste un día, su número y su título."
+    )
+}
+
+/// El encargo de un día. `respuestas` es la ruta, relativa a la academia, del
+/// respuestas-dia-NN.json que acaba de exportar la app.
+pub fn encargo_dia(nn: &str, respuestas: &str, corregir: bool, siguiente: bool, indicaciones: &str) -> String {
+    let mut v = vec![];
+    if corregir {
+        v.push(format!(
+            "Corrige la hoja del día {nn} con los pasos de /corregir. Las respuestas están en `{respuestas}`. \
+             Escribe la corrección en `dia-{nn}/correccion-dia-{nn}.json` y actualiza la analítica."
+        ));
+    } else {
+        v.push(format!("El día {nn} ya está corregido en `dia-{nn}/`. Las últimas respuestas exportadas están en `{respuestas}`."));
+    }
+    if siguiente {
+        v.push(format!(
+            "{} escribe el día siguiente con los pasos de /nuevo-dia. Usa las `dominadas` y las `sanguijuelas` de `{respuestas}`.",
+            if corregir { "Después," } else { "Ahora" }
+        ));
+    }
+    let ind = indicaciones.trim();
+    if !ind.is_empty() {
+        v.push(format!("Indicaciones del alumno para esta vez (mandan sobre la longitud y el tono, no sobre el formato): {ind}"));
+    }
+    v.join("\n\n")
+}
+
 /// Herramientas que se le permiten a Claude. Sin Bash: no ejecuta nada en el equipo.
 const HERRAMIENTAS: &str = "Read,Write,Edit,Glob,Grep,WebSearch,WebFetch";
 
@@ -130,13 +175,14 @@ pub fn resumir(ev: &Value) -> Vec<String> {
     v
 }
 
-/// Arranca Claude en `dir` y lee su salida en otro hilo. Todo lo que llega se guarda además en
-/// `.montaje/registro.jsonl`, para poder ver qué pasó si algo sale mal.
-pub fn lanzar(bin: &Path, dir: &Path, prompt: &str, m: Compartido) -> Result<(), String> {
+/// Arranca Claude en `dir` con `sistema` como instrucciones añadidas y lee su salida en otro
+/// hilo. Todo lo que llega se guarda además en `.montaje/registro.jsonl`, para poder ver qué
+/// pasó si algo sale mal.
+pub fn lanzar(bin: &Path, dir: &Path, prompt: &str, sistema: &str, m: Compartido) -> Result<(), String> {
     let mut hijo = Command::new(bin)
         .current_dir(dir)
         .args(["-p", prompt, "--output-format", "stream-json", "--verbose", "--allowedTools", HERRAMIENTAS])
-        .args(["--append-system-prompt", NUEVA_ACADEMIA])
+        .args(["--append-system-prompt", sistema])
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -184,13 +230,13 @@ pub fn lanzar(bin: &Path, dir: &Path, prompt: &str, m: Compartido) -> Result<(),
     Ok(())
 }
 
-/// Corta el montaje. Lo que Claude ya escribió se queda: se puede continuar después.
+/// Corta el trabajo de Claude. Lo que ya escribió se queda: se puede continuar después.
 pub fn cancelar(m: &Compartido) {
     let mut g = m.lock().unwrap();
     if let Some(h) = g.hijo.as_mut() {
         let _ = h.kill();
     }
-    g.lineas.push("Montaje cancelado. Lo ya escrito se queda; puedes continuar luego.".into());
+    g.lineas.push("Cancelado. Lo ya escrito se queda; puedes continuar luego.".into());
 }
 
 #[cfg(test)]
@@ -215,5 +261,17 @@ mod tests {
         let e = encargo(&a, false);
         assert!(e.contains("español (España)") && e.contains("japonés (código ja)"));
         assert!(encargo(&a, true).contains("se cortó"));
+    }
+
+    #[test]
+    fn el_encargo_del_dia_dice_que_hacer() {
+        let e = encargo_dia("07", "respuestas/respuestas-dia-07.json", true, true, "Más corta, la mitad");
+        assert!(e.contains("Corrige la hoja del día 07") && e.contains("dia-07/correccion-dia-07.json"));
+        assert!(e.contains("Después, escribe el día siguiente") && e.contains("la mitad"));
+        let solo = encargo_dia("07", "r.json", true, false, " ");
+        assert!(!solo.contains("siguiente") && !solo.contains("Indicaciones"));
+        assert!(encargo_dia("07", "r.json", false, true, "").contains("ya está corregido"));
+        let s = instrucciones_dia();
+        assert!(s.contains("# /corregir") && s.contains("# /nuevo-dia") && s.contains("Desde la app"));
     }
 }

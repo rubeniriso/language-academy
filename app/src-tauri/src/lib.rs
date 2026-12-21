@@ -1,16 +1,26 @@
+mod biblioteca;
+mod claude;
 mod db;
 mod repo;
 mod srs;
 
 use serde_json::{json, Value};
-use std::collections::BTreeMap;
-use std::path::PathBuf;
+use std::collections::{BTreeMap, HashMap};
+use std::path::{Path, PathBuf};
 use std::sync::Mutex;
 use tauri::{Manager, State};
 
 struct App {
+    /// El SQLite de la academia abierta (`outputs/<id>/academia.db`). En memoria si no hay ninguna.
     db: Mutex<db::Db>,
+    /// La carpeta de la academia abierta.
     repo: Mutex<Option<PathBuf>>,
+    /// La carpeta outputs/ con todas las academias.
+    outputs: Mutex<Option<PathBuf>>,
+    /// Carpeta de datos de la app: ajustes.json y, de antes, el SQLite de cada curso.
+    datos: PathBuf,
+    /// Montajes con Claude, por id de academia.
+    montajes: Mutex<HashMap<String, claude::Compartido>>,
 }
 
 type R<T> = Result<T, String>;
@@ -25,38 +35,223 @@ impl App {
             .lock()
             .unwrap()
             .clone()
-            .ok_or_else(|| "No encuentro la carpeta del curso. Elígela en Ajustes.".into())
+            .ok_or_else(|| "No hay ninguna academia abierta. Elige una en la biblioteca.".into())
+    }
+
+    fn outputs(&self) -> R<PathBuf> {
+        self.outputs
+            .lock()
+            .unwrap()
+            .clone()
+            .ok_or_else(|| "No encuentro la carpeta outputs/. Elígela en Ajustes.".into())
+    }
+
+    fn academia(&self, id: &str) -> R<PathBuf> {
+        biblioteca::carpeta(&self.outputs()?, id)
+    }
+
+    fn ajustes(&self) -> biblioteca::Ajustes {
+        biblioteca::leer_ajustes(&self.datos)
+    }
+
+    /// Abre la carpeta `dir` como academia: su SQLite (migrado del de antes si hace falta) y sus dominadas.
+    fn abrir(&self, dir: PathBuf) -> R<()> {
+        biblioteca::migrar_db(&self.datos, &dir)?;
+        let db = db::Db::abrir(&dir.join(biblioteca::DB)).map_err(err)?;
+        db.importar_dominadas(&repo::leer_dominadas_archivo(&dir)).map_err(err)?;
+        *self.db.lock().unwrap() = db;
+        *self.repo.lock().unwrap() = Some(dir);
+        Ok(())
     }
 }
 
-/// El curso para el que se compiló este ejecutable (`npm run curso`). Sin él, el de la raíz (turco).
-const CURSO: Option<&str> = option_env!("LA_CURSO");
-
-/// La carpeta del curso de este ejecutable dentro de `p`: `p` mismo o `p/cursos/<id>`.
-fn curso_en(p: PathBuf) -> Option<PathBuf> {
-    let Some(id) = CURSO else { return repo::es_repo(&p).then_some(p) };
-    let dentro = p.join("cursos").join(id);
-    [p, dentro].into_iter().find(|c| repo::es_repo(c) && repo::id_curso(c) == id)
+/// outputs/: variable LANGUAGE_ACADEMY_OUTPUTS, ajuste guardado, o junto al repositorio
+/// subiendo desde la carpeta actual o la del ejecutable.
+fn localizar_outputs(aj: &biblioteca::Ajustes) -> Option<PathBuf> {
+    std::env::var_os("LANGUAGE_ACADEMY_OUTPUTS")
+        .map(PathBuf::from)
+        .or_else(|| aj.outputs.as_ref().map(PathBuf::from).filter(|p| p.is_dir()))
+        .or_else(|| std::env::current_dir().ok().and_then(|d| biblioteca::buscar_outputs(&d)))
+        .or_else(|| std::env::current_exe().ok().and_then(|e| e.parent().and_then(biblioteca::buscar_outputs)))
 }
 
-/// Orden: variable LANGUAGE_ACADEMY_CURSO (o TURKISH_ACADEMY_REPO), ajuste guardado,
-/// carpeta actual o del ejecutable.
-fn localizar_repo(db: &db::Db) -> Option<PathBuf> {
-    let candidatos = [
-        std::env::var_os("LANGUAGE_ACADEMY_CURSO").map(PathBuf::from),
-        std::env::var_os("TURKISH_ACADEMY_REPO").map(PathBuf::from),
-        db.ajuste("repo").ok().flatten().map(PathBuf::from),
-    ];
-    candidatos
-        .into_iter()
-        .flatten()
-        .find_map(curso_en)
-        .or_else(|| std::env::current_dir().ok().and_then(|d| repo::buscar_curso(&d, CURSO)))
-        .or_else(|| {
-            std::env::current_exe()
-                .ok()
-                .and_then(|e| e.parent().and_then(|d| repo::buscar_curso(d, CURSO)))
-        })
+// ── Biblioteca ──
+
+/// Las academias de outputs/, la carpeta y la academia abierta (si hay).
+#[tauri::command]
+fn biblioteca(app: State<App>) -> R<Value> {
+    let out = app.outputs.lock().unwrap().clone();
+    let academias = out.as_deref().map(biblioteca::listar).unwrap_or_default();
+    let abierta = app.repo.lock().unwrap().as_ref().and_then(|p| p.file_name().map(|n| n.to_string_lossy().into_owned()));
+    // Cursos del repositorio que aún no se han pasado a outputs/.
+    let raiz = out.as_deref().and_then(Path::parent);
+    let pendientes: Vec<Value> = raiz
+        .map(biblioteca::cursos_del_repo)
+        .unwrap_or_default()
+        .iter()
+        .map(|c| (c, repo::leer_curso(c)))
+        .filter(|(_, c)| !academias.iter().any(|a| a["id"] == json!(biblioteca::id_de(c))))
+        .map(|(p, c)| json!({ "id": biblioteca::id_de(&c), "nombre": c["nombre"], "ruta": p.display().to_string() }))
+        .collect();
+    Ok(json!({
+        "outputs": out.map(|p| p.display().to_string()),
+        "academias": academias,
+        "abierta": abierta,
+        "ultima": app.ajustes().ultima,
+        "por_importar": pendientes,
+    }))
+}
+
+#[tauri::command]
+fn abrir_academia(app: State<App>, id: String) -> R<()> {
+    let dir = app.academia(&id)?;
+    if !biblioteca::es_academia(&dir) {
+        return Err(format!("outputs/{id} no tiene academia.json."));
+    }
+    app.abrir(dir)?;
+    let mut aj = app.ajustes();
+    aj.ultima = Some(id);
+    biblioteca::guardar_ajustes(&app.datos, &aj)
+}
+
+#[tauri::command]
+fn cerrar_academia(app: State<App>) {
+    *app.repo.lock().unwrap() = None;
+    *app.db.lock().unwrap() = db::Db::memoria();
+}
+
+#[tauri::command]
+fn set_outputs(app: State<App>, ruta: String) -> R<()> {
+    let p = PathBuf::from(&ruta);
+    std::fs::create_dir_all(&p).map_err(|e| format!("{ruta}: {e}"))?;
+    let mut aj = app.ajustes();
+    aj.outputs = Some(p.display().to_string());
+    biblioteca::guardar_ajustes(&app.datos, &aj)?;
+    *app.outputs.lock().unwrap() = Some(p);
+    Ok(())
+}
+
+/// Copia los cursos del repositorio (la raíz y cursos/*) a outputs/. Se puede repetir para
+/// traer días nuevos: no toca academia.db ni las dominadas.
+#[tauri::command]
+fn importar_cursos(app: State<App>) -> R<Vec<Value>> {
+    let out = app.outputs()?;
+    let raiz = out.parent().ok_or("outputs/ no tiene carpeta de arriba")?.to_path_buf();
+    std::fs::create_dir_all(&out).map_err(err)?;
+    let mut v = vec![];
+    for c in biblioteca::cursos_del_repo(&raiz) {
+        v.push(biblioteca::importar_curso(&c, &out)?);
+    }
+    // Si la abierta se ha actualizado, se relee su SQLite (las dominadas del archivo).
+    if let Ok(r) = app.repo() {
+        app.abrir(r)?;
+    }
+    Ok(v)
+}
+
+// ── Nueva academia con Claude Code ──
+
+#[tauri::command]
+fn claude_estado() -> Value {
+    match claude::detectar() {
+        Some((ruta, version)) => json!({ "instalado": true, "ruta": ruta.display().to_string(), "version": version }),
+        None => json!({ "instalado": false }),
+    }
+}
+
+/// Crea outputs/<origen>-<objetivo>/ con academia.json. `origen` y `objetivo`: { codigo,
+/// nombre, nombre_en, variante }; `banderas`: { origen, objetivo } (códigos de flag-icons).
+#[tauri::command]
+fn crear_academia(app: State<App>, origen: Value, objetivo: Value, banderas: Value) -> R<String> {
+    let a = biblioteca::esqueleto(&origen, &objetivo, &banderas);
+    let id = a["id"].as_str().unwrap_or("").to_string();
+    let dir = app.academia(&id)?;
+    if dir.join(biblioteca::ARCHIVO).exists() {
+        return Err(format!("Ya tienes la academia {id}. Ábrela desde la biblioteca."));
+    }
+    biblioteca::escribir(&dir.join(biblioteca::ARCHIVO), &a)?;
+    Ok(id)
+}
+
+/// Lanza (o relanza, si se cortó) el montaje de la academia con Claude Code.
+#[tauri::command]
+fn montar_academia(app: State<App>, id: String) -> R<()> {
+    let dir = app.academia(&id)?;
+    let a = repo::leer_curso(&dir);
+    let (bin, _) = claude::detectar().ok_or("No encuentro Claude Code. Instálalo e inicia sesión (claude en una terminal), o usa «Copiar instrucciones».")?;
+    let m = app.montajes.lock().unwrap().entry(id).or_default().clone();
+    if m.lock().unwrap().hijo.is_some() {
+        return Err("Ya se está montando.".into());
+    }
+    let continuar = dir.join("idioma.md").exists();
+    claude::lanzar(&bin, &dir, &claude::encargo(&a, continuar), m)
+}
+
+#[tauri::command]
+fn cancelar_montaje(app: State<App>, id: String) {
+    if let Some(m) = app.montajes.lock().unwrap().get(&id) {
+        claude::cancelar(m);
+    }
+}
+
+/// Pasos hechos, registro y, al terminar, si la academia está completa. Si lo está, pasa
+/// a estado «nivel» (iceberg y test).
+#[tauri::command]
+fn estado_montaje(app: State<App>, id: String) -> R<Value> {
+    let dir = app.academia(&id)?;
+    let (lineas, fin, corriendo) = match app.montajes.lock().unwrap().get(&id) {
+        Some(m) => {
+            let g = m.lock().unwrap();
+            let n = g.lineas.len();
+            (g.lineas[n.saturating_sub(60)..].to_vec(), g.fin.clone(), g.hijo.is_some())
+        }
+        None => (vec![], None, false),
+    };
+    let mut a = repo::leer_curso(&dir);
+    let problemas = if corriendo { vec![] } else { biblioteca::comprobar(&dir) };
+    if !corriendo && problemas.is_empty() && biblioteca::estado(&a) == "montando" {
+        a["estado"] = json!("nivel");
+        biblioteca::escribir(&dir.join(biblioteca::ARCHIVO), &a)?;
+    }
+    Ok(json!({
+        "academia": biblioteca::resumen(&dir),
+        "pasos": biblioteca::pasos(&dir),
+        "corriendo": corriendo,
+        "lineas": lineas,
+        "fin": fin,
+        "problemas": problemas,
+    }))
+}
+
+/// El texto para pegar en Cursor u otro agente.
+#[tauri::command]
+fn instrucciones_academia(app: State<App>, id: String) -> R<String> {
+    let dir = app.academia(&id)?;
+    Ok(claude::instrucciones(&repo::leer_curso(&dir), &dir))
+}
+
+// ── Nivel de partida: iceberg y test ──
+
+#[tauri::command]
+fn get_iceberg(app: State<App>, id: String) -> R<Value> {
+    let dir = app.academia(&id)?;
+    let s = std::fs::read_to_string(dir.join("iceberg.json")).map_err(|e| format!("iceberg.json: {e}"))?;
+    serde_json::from_str(&s).map_err(err)
+}
+
+#[tauri::command]
+fn get_test(app: State<App>, id: String) -> R<Value> {
+    biblioteca::test_sin_soluciones(&app.academia(&id)?)
+}
+
+#[tauri::command]
+fn corregir_test(app: State<App>, id: String, respuestas: Vec<Option<usize>>) -> R<Value> {
+    biblioteca::corregir_test(&app.academia(&id)?, &respuestas)
+}
+
+#[tauri::command]
+fn guardar_nivel(app: State<App>, id: String, conocidos: Vec<String>, nivel: String, test: Option<Value>) -> R<Value> {
+    biblioteca::guardar_nivel(&app.academia(&id)?, &conocidos, &nivel, test)
 }
 
 #[tauri::command]
@@ -64,22 +259,7 @@ fn get_repo(app: State<App>) -> Option<String> {
     app.repo.lock().unwrap().as_ref().map(|p| p.display().to_string())
 }
 
-#[tauri::command]
-fn set_repo(app: State<App>, ruta: String) -> R<()> {
-    let Some(p) = curso_en(PathBuf::from(&ruta)) else {
-        return Err(match CURSO {
-            Some(id) => format!("{ruta} no tiene el curso {id}: falta cursos/{id}/ con curso.json y dias/"),
-            None => format!("{ruta} no parece una carpeta de curso: faltan curso.json o dias/"),
-        });
-    };
-    let db = app.db.lock().unwrap();
-    db.fijar_ajuste("repo", &p.display().to_string()).map_err(err)?;
-    db.importar_dominadas(&repo::leer_dominadas_archivo(&p)).map_err(err)?;
-    *app.repo.lock().unwrap() = Some(p);
-    Ok(())
-}
-
-/// curso.json del curso abierto: idioma objetivo y de origen, alfabeto, nombre de la app.
+/// academia.json de la academia abierta: idioma objetivo y de origen, alfabeto, nombre.
 #[tauri::command]
 fn get_curso(app: State<App>) -> R<serde_json::Value> {
     Ok(repo::leer_curso(&app.repo()?))
@@ -88,6 +268,9 @@ fn get_curso(app: State<App>) -> R<serde_json::Value> {
 #[tauri::command]
 fn list_dias(app: State<App>) -> R<Vec<repo::DiaResumen>> {
     let r = app.repo()?;
+    if !r.join("dias").is_dir() {
+        return Ok(vec![]);
+    }
     let mut v = repo::listar_dias(&r)?;
     for d in &mut v {
         d.nota = correccion(&app, &r, d.dia, d.extra)?.and_then(|(c, _)| c["nota"].as_f64());
@@ -300,19 +483,42 @@ pub fn run() {
         .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_dialog::init())
         .setup(|app| {
-            let dir = app.path().app_data_dir()?;
-            std::fs::create_dir_all(&dir)?;
-            let db = db::Db::abrir(&dir.join("academy.db"))?;
-            let repo = localizar_repo(&db);
-            if let Some(r) = &repo {
-                db.importar_dominadas(&repo::leer_dominadas_archivo(r))?;
+            let datos = app.path().app_data_dir()?;
+            std::fs::create_dir_all(&datos)?;
+            let aj = biblioteca::leer_ajustes(&datos);
+            let estado = App {
+                db: Mutex::new(db::Db::memoria()),
+                repo: Mutex::new(None),
+                outputs: Mutex::new(localizar_outputs(&aj)),
+                datos,
+                montajes: Mutex::new(HashMap::new()),
+            };
+            // Para desarrollar con una carpeta concreta: se abre sin pasar por la biblioteca.
+            if let Some(c) = std::env::var_os("LANGUAGE_ACADEMY_CURSO").map(PathBuf::from) {
+                if biblioteca::es_academia(&c) {
+                    estado.abrir(c)?;
+                }
             }
-            app.manage(App { db: Mutex::new(db), repo: Mutex::new(repo) });
+            app.manage(estado);
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            biblioteca,
+            abrir_academia,
+            cerrar_academia,
+            set_outputs,
+            importar_cursos,
+            claude_estado,
+            crear_academia,
+            montar_academia,
+            cancelar_montaje,
+            estado_montaje,
+            instrucciones_academia,
+            get_iceberg,
+            get_test,
+            corregir_test,
+            guardar_nivel,
             get_repo,
-            set_repo,
             get_curso,
             list_dias,
             get_dia,

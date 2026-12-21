@@ -156,7 +156,7 @@ impl Db {
         Ok(Db(c))
     }
 
-    #[cfg(test)]
+    /// Base vacía en memoria: la que hay mientras no se abre ninguna academia.
     pub fn memoria() -> Self {
         let c = Connection::open_in_memory().unwrap();
         c.execute_batch("PRAGMA foreign_keys=ON;").unwrap();

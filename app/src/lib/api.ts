@@ -2,7 +2,7 @@
 // En `npm run dev` abierto en un navegador normal, lee el repo por /repo/ (vite.config.js)
 // y guarda lo del alumno en localStorage, para poder probar la interfaz sin compilar Rust.
 
-import type { Correccion, Curso, Dia, DiaCorregido, DiaResumen, Dialogo, Gramatica, Progreso, Tema } from "./types";
+import type { Biblioteca, Correccion, Curso, EstadoMontaje, Iceberg, PreguntaTest, ResultadoTest, Dia, DiaCorregido, DiaResumen, Dialogo, Gramatica, Progreso, Tema } from "./types";
 import * as srs from "./srs";
 import type { Cola, Mazo, NuevaTarjeta, Opciones, Reloj, Resumen } from "./srs";
 
@@ -132,10 +132,36 @@ export const api = {
   enTauri,
 
   repo: (): Promise<string | null> => (enTauri ? invoke("get_repo") : Promise.resolve("(navegador)")),
-  setRepo: (ruta: string): Promise<void> => invoke("set_repo", { ruta }),
 
-  /** curso.json del curso abierto. */
+  /** academia.json de la academia abierta. */
   curso: (): Promise<Curso> => (enTauri ? invoke("get_curso") : getJSON<Curso>("curso.json")),
+
+  // ── Biblioteca de academias (outputs/<origen>-<objetivo>/). Solo en la app de escritorio. ──
+
+  async biblioteca(): Promise<Biblioteca> {
+    if (enTauri) return invoke("biblioteca");
+    // En el navegador solo está el curso que sirve Vite, siempre abierto.
+    const c = await getJSON<Curso>("curso.json");
+    const id = `${c.origen.codigo}-${c.objetivo.codigo}`;
+    return { outputs: null, academias: [{ ...c, id, ruta: "(navegador)", dias: 0, estado: "lista" }], abierta: id, ultima: id, por_importar: [] };
+  },
+  abrirAcademia: (id: string): Promise<void> => (enTauri ? invoke("abrir_academia", { id }) : Promise.resolve()),
+  cerrarAcademia: (): Promise<void> => (enTauri ? invoke("cerrar_academia") : Promise.resolve()),
+  fijarOutputs: (ruta: string): Promise<void> => invoke("set_outputs", { ruta }),
+  importarCursos: (): Promise<{ id: string; archivos: number }[]> => invoke("importar_cursos"),
+  claude: (): Promise<{ instalado: boolean; ruta?: string; version?: string }> =>
+    enTauri ? invoke("claude_estado") : Promise.resolve({ instalado: false }),
+  crearAcademia: (origen: unknown, objetivo: unknown, banderas: { origen: string; objetivo: string }): Promise<string> =>
+    invoke("crear_academia", { origen, objetivo, banderas }),
+  montarAcademia: (id: string): Promise<void> => invoke("montar_academia", { id }),
+  cancelarMontaje: (id: string): Promise<void> => invoke("cancelar_montaje", { id }),
+  estadoMontaje: (id: string): Promise<EstadoMontaje> => invoke("estado_montaje", { id }),
+  instrucciones: (id: string): Promise<string> => invoke("instrucciones_academia", { id }),
+  iceberg: (id: string): Promise<Iceberg> => invoke("get_iceberg", { id }),
+  test: (id: string): Promise<{ instrucciones?: string; preguntas: PreguntaTest[] }> => invoke("get_test", { id }),
+  corregirTest: (id: string, respuestas: (number | null)[]): Promise<ResultadoTest> => invoke("corregir_test", { id, respuestas }),
+  guardarNivel: (id: string, conocidos: string[], nivel: string, test: ResultadoTest | null): Promise<{ focos: number; primero: string; meta: string }> =>
+    invoke("guardar_nivel", { id, conocidos, nivel, test }),
 
   async dias(): Promise<DiaResumen[]> {
     if (enTauri) return invoke("list_dias");

@@ -2,7 +2,7 @@
 
 La app abre una **biblioteca de academias**. Cada academia es una carpeta `outputs/<origen>-<objetivo>/`: primero el idioma que habla el alumno y después el que aprende. `outputs/es-tr` es turco para quien habla español; `outputs/tr-es`, español para quien habla turco.
 
-`outputs/` está en `.gitignore`: el contenido y el progreso son de cada usuario. Ojo: es el orden contrario al de `cursos/<objetivo>-<origen>/`, donde `cursos/es-tr` era el español de Sena.
+`outputs/` está en `.gitignore`: el contenido y el progreso son de cada usuario y no están en GitHub. Los días se corrigen y se escriben en ese equipo, con Claude Code o Cursor (`/corregir`, `/nuevo-dia`). Ojo: es el orden contrario al de los antiguos `cursos/<objetivo>-<origen>/`, donde `cursos/es-tr` era el español de Sena.
 
 ## Qué hay en una academia
 
@@ -19,7 +19,8 @@ La app abre una **biblioteca de academias**. Cada academia es una carpeta `outpu
 | `analitica/`, `programa/estado.json` | Nivel vivo, fallos y focos, como en el turco | La app al elegir nivel; luego `/corregir` y `/nuevo-dia` |
 | `dias/NN/dia.json`, `dia-NN/` | Los días | `/nuevo-dia` |
 | `academia.db` | SQLite del alumno: respuestas, correcciones importadas, repaso SRS, dominadas | La app |
-| `.montaje/registro.jsonl` | Todo lo que dijo Claude al montarla | La app |
+| `.montaje/registro.jsonl` | Todo lo que dijo Claude al montarla, corregir o escribir un día | La app |
+| `respuestas/respuestas-dia-NN.json` | La hoja que la app le pasa a Claude al pedir la corrección desde el paso «Corrección» | La app |
 
 ## Crear una academia
 
@@ -38,11 +39,15 @@ La app abre una **biblioteca de academias**. Cada academia es una carpeta `outpu
 5. **Nivel vivo.** Lo marcado en el iceberg nace en «medio»; lo no marcado, en «desconocido». Los puntos del currículo que no están en el iceberg nacen en «medio» si son de un nivel por debajo del elegido. Los focos son lo que no está en «medio» hasta dos niveles por encima. Se escribe `analitica/progreso.json`, `analitica/fallos.json` y `programa/estado.json`, y la academia pasa a `lista`.
 6. **Día 1.** Con `/nuevo-dia` en Claude Code o Cursor, en la carpeta de la academia.
 
+## Corregir y pedir el día siguiente desde la app
+
+En el paso «Corrección» de un día (o con «Enviar a Claude» al final de los ejercicios), la app guarda la hoja en `respuestas/respuestas-dia-NN.json` y lanza Claude Code en la carpeta de la academia, igual que el montaje: `claude -p`, sin `Bash`, con AGENTS.md, docs/formato-json.md y los pasos de `/corregir` y `/nuevo-dia` dentro del ejecutable. Claude escribe `dia-NN/correccion-dia-NN.json`, la analítica y, si se pidió, `dias/NN/dia.json` del día siguiente. Una caja de texto opcional pasa indicaciones para esa vez («la historia, la mitad de larga»). Al terminar, la corrección aparece en el paso y hay un enlace al día nuevo. Si había una corrección importada a mano, la de Claude la sustituye. Sin Bash no se generan PDF ni HTML: la app lee el JSON.
+
 Sin Claude Code, «Copiar instrucciones» da el mismo texto para pegarlo en Cursor u otro agente abierto en la carpeta. La biblioteca ve la academia cuando el agente termina.
 
 ## Cursos de antes
 
-El turco de la raíz y `cursos/*` siguen en el repositorio. La biblioteca ofrece **traerlos**: los copia a `outputs/<origen>-<objetivo>/` (el repositorio no cambia) y escribe `academia.json` con `importada_de`. Se puede repetir («Traer los días nuevos del repositorio»): pisa el contenido, pero no `academia.db` ni las dominadas.
+Hasta diciembre de 2026, el turco vivía en la raíz del repositorio y los otros cursos en `cursos/`. Ya no están: se quitaron después de pasarlos a `outputs/`. Siguen en el historial de git (el último commit que los tiene es el de la fusión de la PR 56). Si tienes un clon antiguo, o recuperas esa versión, la biblioteca ofrece **traerlos**: los copia a `outputs/<origen>-<objetivo>/` y escribe `academia.json` con `importada_de`. Se puede repetir: pisa el contenido, pero no `academia.db` ni las dominadas.
 
 El SQLite de antes estaba en la carpeta de datos de cada identificador (`~/.local/share/com.rubeniriso.turkishacademy/academy.db` en Fedora). Al abrir una academia sin `academia.db`, la app lo copia con `VACUUM INTO` (incluye lo que quede en el WAL). El original no se toca.
 

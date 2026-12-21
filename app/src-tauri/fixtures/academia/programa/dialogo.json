@@ -1,0 +1,73 @@
+{
+  "formato": "turkish-academy/dialogo@1",
+  "nivel_cefr": "B1",
+  "temas": [
+    {
+      "id": "por-la-ciudad",
+      "titulo": "Por la ciudad",
+      "ambito": "Ciudad y transporte",
+      "resumen": "Dónde estás, a dónde vas, si el autobús viene.",
+      "punto": "-iyor",
+      "nota": "Foco de drill de ahora. La armonía vocálica también está en medio: istasyona, durakta, tramvaya.",
+      "prompts": [
+        {
+          "tr": "Neredesin?",
+          "es": "¿Dónde estás?",
+          "ejemplo": "Durakta duruyorum."
+        },
+        {
+          "tr": "Nereye gidiyorsun?",
+          "es": "¿Adónde vas?",
+          "ejemplo": "İstasyona gidiyorum."
+        },
+        {
+          "tr": "Otobüs geliyor mu?",
+          "es": "¿Viene el autobús?",
+          "ejemplo": "Hayır, gelmiyor.",
+          "nota": "gel acaba en e, así que la negación es mi."
+        },
+        {
+          "tr": "Ne yapıyorsun?",
+          "es": "¿Qué estás haciendo?",
+          "ejemplo": "Haritaya bakıyorum."
+        },
+        {
+          "tr": "Tramvaya biniyor musun?",
+          "es": "¿Subes al tranvía?",
+          "ejemplo": "Evet, biniyorum.",
+          "nota": "-yor tiene o, así que la pregunta es mu."
+        },
+        {
+          "tr": "Sena'yı görüyor musun?",
+          "es": "¿Ves a Sena?",
+          "ejemplo": "Evet, kapıda duruyor."
+        }
+      ],
+      "turno": [
+        {
+          "quien": "nativa",
+          "tr": "Neredesin?"
+        },
+        {
+          "quien": "yo",
+          "tr": "Durakta duruyorum."
+        },
+        {
+          "quien": "nativa",
+          "tr": "Nereye gidiyorsun?"
+        },
+        {
+          "quien": "yo",
+          "tr": "İstasyona gidiyorum, ama yavaş yürüyorum."
+        }
+      ]
+    },
+    {
+      "id": "si-llueve",
+      "titulo": "Si llueve",
+      "ambito": "Condicionales",
+      "resumen": "Pide el condicional. Hoy no se abre.",
+      "punto": "condicional -se"
+    }
+  ]
+}

@@ -35,7 +35,9 @@ npm run tauri dev
 
 Al arrancar sale la **biblioteca**: una carta por academia de `outputs/<origen>-<objetivo>/` (por ejemplo `outputs/es-tr`, turco para quien habla español). La carpeta `outputs/` se busca junto al repositorio, subiendo desde la carpeta actual o la del ejecutable; también se puede fijar con `LANGUAGE_ACADEMY_OUTPUTS=/ruta/outputs` o en **Ajustes**. Está en `.gitignore`: es de cada usuario. Cómo funciona todo: [docs/academias.md](../docs/academias.md).
 
-La primera vez, la biblioteca ofrece **traer los cursos del repositorio** (el turco de la raíz y `cursos/*`). Los copia a `outputs/` sin tocar el repositorio, y tu progreso de antes pasa a cada academia.
+Si la carpeta del repositorio aún tiene los cursos de antes (el turco en la raíz y `cursos/*`), la biblioteca ofrece **traerlos** a `outputs/`, con tu progreso. En el repositorio actual ya no están ([docs/academias.md](../docs/academias.md#cursos-de-antes)).
+
+En el navegador (`npm run dev`, sin Tauri) se enseña `../outputs/es-tr` si existe, o la academia de prueba de `src-tauri/fixtures/academia`.
 
 Tu progreso (palabras dominadas, respuestas, repaso, eventos) va en SQLite dentro de cada academia: `outputs/<id>/academia.db`. Las dominadas se copian además a `analitica/dominadas.json` y viajan en el JSON exportado, campo `dominadas`, para que Claude y Cursor las tengan en cuenta.
 
@@ -61,8 +63,8 @@ Cuando está montada, eliges nivel: el iceberg (lo que reconoces de cada nivel) 
 
 ```sh
 npm run check                       # tipos de Svelte y TypeScript
-cd src-tauri && cargo test          # biblioteca, lectura de academias y SQLite
-python3 ../programa/convertir_dia.py 1   # regenera dias/01/dia.json y lo valida
+cd src-tauri && cargo test          # biblioteca, lectura de academias (fixtures/academia) y SQLite
+python3 ../programa/convertir_dia.py 1 --curso ../outputs/es-tr   # regenera un día de tu academia y lo valida
 ```
 
 `npm run dev` sin Tauri también funciona en el navegador (http://localhost:1420): lee el repo a través de Vite y guarda lo tuyo en el navegador. Sirve para trabajar la interfaz sin compilar Rust.

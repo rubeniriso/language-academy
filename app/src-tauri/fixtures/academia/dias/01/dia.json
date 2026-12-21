@@ -1,0 +1,498 @@
+{
+  "formato": "turkish-academy/dia@1",
+  "dia": 1,
+  "fecha": "2026-12-05",
+  "titulo": "Sabah",
+  "foco": "armonía vocálica",
+  "tipo": "rutina de un personaje",
+  "tematica": "casa y mañana",
+  "nivel_cefr": "B1",
+  "frases": 40,
+  "intro_es": [
+    "Un turco no elige la vocal del sufijo en una tabla. Oye la última vocal de la palabra y el sufijo se pone de su lado. Si la palabra suena atrás, el sufijo suena atrás. Si suena adelante, el sufijo suena adelante.",
+    "Atrás, en la boca: a, ı, o, u. El sufijo lleva a, o ı. Si esa vocal es redonda (o, u), la vocal alta del sufijo también es redonda: u. Adelante: e, i, ö, ü. El sufijo lleva e, o i. Si es redonda (ö, ü), la vocal alta es ü.",
+    "En español el acuerdo va delante, en el artículo: el libro, la mesa. En turco el acuerdo va pegado al final. *Evde* es «en casa» porque *ev* acaba en e. *Okulda* sería «en la escuela» porque *okul* acaba en u. El significado lo pone el sufijo (-de es «en»). La vocal no cambia el significado. Cambia la música, y tiene que coincidir.",
+    "Dos detalles que vas a ver hoy, y que un turco aplica sin pensarlo. Si el sufijo empieza por d y la palabra acaba en p, ç, t o k, esa d se escribe t: *buçukta*, *mutfakta*, *yataktan*. Si el sufijo empieza por vocal y la palabra acaba en k, esa k se ablanda en ğ: *mutfak* → *mutfağa*. Y si la palabra ya acaba en vocal, entra una y antes del sufijo que también empieza por vocal: *kapıyı*, *Sena'ya*.",
+    "Hoy el foco es solo eso. Los tiempos ya los conoces. No hace falta dominarlos. Hace falta que la vocal salga sola. Lee hasta el verbo: en turco el verbo cierra la frase.",
+    "En este texto: *evden* (e → -den) y *yataktan* (k sorda, -tan); *banyoya* (o → -a, con y) y *banyoda*; *dişlerimi*, *yüzümü*, *gömleğimi* (la e de gömlek pide -im, y la k se ablanda) y *saçımı*; *mutfağa*, *mutfakta* y *mutfağı*; *tabağa*, *tabağı* y *bardağı*; *ışığı*; *dokuzda* (z sonora, -da) frente a *buçukta*, *yastıkta* y *durakta*; *otobüse* y *otobüste*; *ofiste*; *Sena'ya*; *kapıyı*; *çantamda*; *merdivenlerden*. La pregunta va suelta y armoniza: *hazır mı*. En el verbo, la vocal alta delante de -yor sigue a la última vocal: *kalkıyorum* (a → ı), *gidiyorum* (i → i; la t de git pasa a d), *içiyorum*, *giyiyorum*, *yıkıyorum* (a → ı), *koyuyorum* (o → u), *yürüyorum* (ü → ü)."
+  ],
+  "guia": [
+    "armonia-vocalica",
+    "caso-locativo"
+  ],
+  "historia": [
+    {
+      "tipo": "parrafo",
+      "tokens": [
+        {
+          "t": "Her",
+          "lema": "her",
+          "es": "cada"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "sabah",
+          "lema": "sabah",
+          "es": "mañana"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "erken",
+          "lema": "erken",
+          "es": "temprano",
+          "vocab": true
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "kalkarım",
+          "lema": "kalkmak",
+          "es": "me levanto",
+          "gram": "aoristo · 1.ª sg.",
+          "vocab": true
+        },
+        {
+          "t": ", "
+        },
+        {
+          "t": "ama",
+          "lema": "ama",
+          "es": "pero"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "bugün",
+          "lema": "bugün",
+          "es": "hoy"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "biraz",
+          "lema": "biraz",
+          "es": "un poco"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "yorgunum",
+          "lema": "yorgun",
+          "es": "estoy cansado",
+          "gram": "+ -(y)Im · 1.ª sg.",
+          "vocab": true
+        },
+        {
+          "t": ", "
+        },
+        {
+          "t": "çünkü",
+          "lema": "çünkü",
+          "es": "porque"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "dün",
+          "lema": "dün",
+          "es": "ayer"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "akşam",
+          "lema": "akşam",
+          "es": "tarde, noche"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "kitap",
+          "lema": "kitap",
+          "es": "libro"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "okudum",
+          "lema": "okumak",
+          "es": "leí",
+          "gram": "-di · 1.ª sg."
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "ve",
+          "lema": "ve",
+          "es": "y"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "geç",
+          "lema": "geç",
+          "es": "tarde"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "yattım",
+          "lema": "yatmak",
+          "es": "me acosté",
+          "gram": "-di · 1.ª sg.",
+          "vocab": true
+        },
+        {
+          "t": ". "
+        },
+        {
+          "t": "Saat",
+          "lema": "saat",
+          "es": "hora; a las"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "sekiz",
+          "lema": "sekiz",
+          "es": "ocho"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "buçukta",
+          "lema": "buçuk",
+          "es": "y media (a las)",
+          "gram": "locativo · t tras k sorda"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "kalkıyorum",
+          "lema": "kalkmak",
+          "es": "me levanto",
+          "gram": "-iyor · a → ı",
+          "vocab": true
+        },
+        {
+          "t": ", "
+        },
+        {
+          "t": "gözlerimi",
+          "lema": "göz",
+          "es": "mis ojos",
+          "gram": "plural + posesivo + acusativo"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "açıyorum",
+          "lema": "açmak",
+          "es": "abro; enciendo",
+          "gram": "-iyor"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "ve",
+          "lema": "ve",
+          "es": "y"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "alarmı",
+          "lema": "alarm",
+          "es": "la alarma",
+          "gram": "acusativo",
+          "vocab": true
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "kapatıyorum",
+          "lema": "kapatmak",
+          "es": "cierro; apago",
+          "gram": "-iyor",
+          "vocab": true
+        },
+        {
+          "t": ". "
+        },
+        {
+          "t": "Yataktan",
+          "lema": "yatak",
+          "es": "de la cama",
+          "gram": "ablativo · t tras k sorda",
+          "vocab": true
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "çıkabiliyorum",
+          "lema": "çıkmak",
+          "es": "puedo salir",
+          "gram": "-ebil + -iyor"
+        },
+        {
+          "t": ", "
+        },
+        {
+          "t": "çünkü",
+          "lema": "çünkü",
+          "es": "porque"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "bugün",
+          "lema": "bugün",
+          "es": "hoy"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "geç",
+          "lema": "geç",
+          "es": "tarde"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "kalmayacağım",
+          "lema": "kalmak",
+          "es": "no voy a quedarme (llegar tarde)",
+          "gram": "-me + -ecek · 1.ª sg."
+        },
+        {
+          "t": ". "
+        },
+        {
+          "t": "Odam",
+          "lema": "oda",
+          "es": "mi habitación",
+          "gram": "posesivo 1.ª sg."
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "soğuk",
+          "lema": "soğuk",
+          "es": "frío"
+        },
+        {
+          "t": ", "
+        },
+        {
+          "t": "çünkü",
+          "lema": "çünkü",
+          "es": "porque"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "pencere",
+          "lema": "pencere",
+          "es": "ventana",
+          "vocab": true
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "açık",
+          "lema": "açık",
+          "es": "abierta"
+        },
+        {
+          "t": ". "
+        },
+        {
+          "t": "Pencereyi",
+          "lema": "pencere",
+          "es": "la ventana",
+          "gram": "acusativo · y de unión",
+          "vocab": true
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "kapatıyorum",
+          "lema": "kapatmak",
+          "es": "cierro; apago",
+          "gram": "-iyor",
+          "vocab": true
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "ve",
+          "lema": "ve",
+          "es": "y"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "ışığı",
+          "lema": "ışık",
+          "es": "la luz",
+          "gram": "acusativo · k → ğ",
+          "vocab": true
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "açıyorum",
+          "lema": "açmak",
+          "es": "abro; enciendo",
+          "gram": "-iyor"
+        },
+        {
+          "t": ". "
+        },
+        {
+          "t": "Sonra",
+          "lema": "sonra",
+          "es": "luego"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "banyoya",
+          "lema": "banyo",
+          "es": "al baño",
+          "gram": "dativo · y de unión",
+          "vocab": true
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "gidiyorum",
+          "lema": "gitmek",
+          "es": "voy",
+          "gram": "-iyor · t → d"
+        },
+        {
+          "t": "."
+        }
+      ],
+      "es": "Cada mañana me levanto temprano, pero hoy estoy un poco cansado, porque anoche leí un libro y me acosté tarde. A las ocho y media me levanto, abro los ojos y apago la alarma. Puedo salir de la cama, porque hoy no voy a llegar tarde. Mi habitación está fría, porque la ventana está abierta. Cierro la ventana y enciendo la luz. Luego voy al baño."
+    },
+    {
+      "tipo": "imagen",
+      "src": "images/kalkiyor.jpg",
+      "alt": "Rubén se despierta a las ocho y media",
+      "pie": "Saat sekiz buçukta kalkıyorum.",
+      "pie_tokens": [
+        {
+          "t": "Saat",
+          "lema": "saat",
+          "es": "hora; a las"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "sekiz",
+          "lema": "sekiz",
+          "es": "ocho"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "buçukta",
+          "lema": "buçuk",
+          "es": "y media (a las)",
+          "gram": "locativo · t tras k sorda"
+        },
+        {
+          "t": " "
+        },
+        {
+          "t": "kalkıyorum",
+          "lema": "kalkmak",
+          "es": "me levanto",
+          "gram": "-iyor · a → ı",
+          "vocab": true
+        },
+        {
+          "t": "."
+        }
+      ]
+    }
+  ],
+  "vocabulario": [
+    {
+      "lema": "alarm",
+      "es": "alarma"
+    },
+    {
+      "lema": "anahtar",
+      "es": "llave"
+    },
+    {
+      "lema": "ayna",
+      "es": "espejo"
+    }
+  ],
+  "ejercicios": [
+    {
+      "bloque": "sufijo",
+      "titulo": "1 · Sufijo suelto",
+      "instruccion": "Escribe la palabra entera. La vocal sale de la última vocal de la palabra, y el mismo sufijo se repite con otra vocal.",
+      "items": [
+        {
+          "id": "loc_ev",
+          "enunciado": "ev + locativo",
+          "tipo": "locativo",
+          "respuesta": "evde",
+          "explicacion": "La vocal no cuadra: ev acaba en e, así que el locativo lleva e.",
+          "raiz": "ev"
+        },
+        {
+          "id": "loc_banyo",
+          "enunciado": "banyo + locativo",
+          "tipo": "locativo",
+          "respuesta": "banyoda",
+          "explicacion": "La vocal no cuadra: banyo acaba en o, así que el locativo lleva a.",
+          "raiz": "banyo"
+        }
+      ]
+    }
+  ]
+}

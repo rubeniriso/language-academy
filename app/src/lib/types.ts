@@ -207,6 +207,19 @@ export interface EstadoMontaje {
   problemas: string[];
 }
 
+/** Corrección o día nuevo pedido a Claude desde la app (estado_pedir_dia en lib.rs). */
+export interface EstadoPedirDia {
+  dia: number;
+  extra: number | null;
+  corregir: boolean;
+  siguiente: boolean;
+  corriendo: boolean;
+  lineas: string[];
+  fin: EstadoMontaje["fin"];
+  corregido: boolean;
+  nuevo: { dia: number; extra: number | null } | null;
+}
+
 export interface PuntoIceberg {
   id: string;
   foco?: string;

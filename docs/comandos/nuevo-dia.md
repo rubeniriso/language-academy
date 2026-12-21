@@ -1,5 +1,7 @@
 # /nuevo-dia
 
+Se trabaja en la carpeta de la academia (`outputs/<origen>-<objetivo>/`, solo en el equipo del alumno): todas las rutas de abajo son relativas a ella.
+
 Escribe el día siguiente (historia + ejercicios) tras la corrección del anterior. Vale para cualquier agente: Claude Code (`.claude/commands/nuevo-dia.md`) y Cursor con cualquier modelo (`.cursor/commands/nuevo-dia.md`) solo remiten aquí. Las reglas de fondo están en AGENTS.md.
 
 Escribe el día siguiente siguiendo AGENTS.md.

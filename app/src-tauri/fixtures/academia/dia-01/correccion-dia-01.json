@@ -1,0 +1,25 @@
+{
+  "formato": "turkish-academy/correccion@1",
+  "dia": 1,
+  "corregido_por": "cursor",
+  "nota": 9.1,
+  "aciertos": 73,
+  "total": 80,
+  "items": {
+    "loc_ev": {
+      "ok": true
+    },
+    "loc_banyo": {
+      "ok": true
+    }
+  },
+  "error_mas_frecuente": "consonante sorda",
+  "progreso": {
+    "armonía vocálica": {
+      "antes": "medio",
+      "despues": "difícil"
+    }
+  },
+  "siguiente_foco": "armonía vocálica",
+  "comentario_general": "El cierre es «lo uso con pausas», así que la armonía no sube y el foco no pasa a -iyor. El fallo que más se repite es la consonante sorda: tras s, la d del locativo y del ablativo se escribe t."
+}

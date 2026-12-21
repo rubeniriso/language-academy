@@ -1,5 +1,7 @@
 # /nuevo-idioma
 
+Es el procedimiento de antes, que crea el curso en `cursos/<id>/` en tu equipo (luego se trae a la biblioteca). Para una academia nueva, mejor «Crear nueva academia» en la app ([nueva-academia.md](nueva-academia.md)).
+
 Prepara un curso de un idioma nuevo (análisis, currículo A1–C2, gramática y niveles). Vale para cualquier agente: Claude Code (`.claude/commands/nuevo-idioma.md`) y Cursor con cualquier modelo (`.cursor/commands/nuevo-idioma.md`) solo remiten aquí. Las reglas de fondo están en AGENTS.md.
 
 Prepara el curso que te piden (`<objetivo> <origen> <nivel>`, por ejemplo `de es B1`) siguiendo [docs/nuevo-idioma.md](../nuevo-idioma.md), paso a paso:

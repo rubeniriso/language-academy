@@ -33,9 +33,13 @@ npm install
 npm run tauri dev
 ```
 
-Así se abre el curso de la raíz (turco). La app busca la carpeta del curso subiendo desde la carpeta actual (tiene que haber `curso.json` y `dias/`). También se puede fijar con `LANGUAGE_ACADEMY_CURSO=/ruta/al/curso` (o la antigua `TURKISH_ACADEMY_REPO`) o en **Ajustes**.
+Al arrancar sale la **biblioteca**: una carta por academia de `outputs/<origen>-<objetivo>/` (por ejemplo `outputs/es-tr`, turco para quien habla español). La carpeta `outputs/` se busca junto al repositorio, subiendo desde la carpeta actual o la del ejecutable; también se puede fijar con `LANGUAGE_ACADEMY_OUTPUTS=/ruta/outputs` o en **Ajustes**. Está en `.gitignore`: es de cada usuario. Cómo funciona todo: [docs/academias.md](../docs/academias.md).
 
-Tu progreso (palabras dominadas, respuestas, eventos) va en SQLite, en `~/.local/share/<identificador del curso>/academy.db` (turco: `com.rubeniriso.turkishacademy`). Las dominadas se copian además a `analitica/dominadas.json` (local, ignorado por git) y viajan en el JSON exportado, campo `dominadas`, para que Claude y Cursor las tengan en cuenta.
+La primera vez, la biblioteca ofrece **traer los cursos del repositorio** (el turco de la raíz y `cursos/*`). Los copia a `outputs/` sin tocar el repositorio, y tu progreso de antes pasa a cada academia.
+
+Tu progreso (palabras dominadas, respuestas, repaso, eventos) va en SQLite dentro de cada academia: `outputs/<id>/academia.db`. Las dominadas se copian además a `analitica/dominadas.json` y viajan en el JSON exportado, campo `dominadas`, para que Claude y Cursor las tengan en cuenta.
+
+Para abrir directamente una carpeta sin pasar por la biblioteca (desarrollo): `LANGUAGE_ACADEMY_CURSO=/ruta/a/la/academia npm run tauri dev`.
 
 ## Empaquetar
 
@@ -43,28 +47,21 @@ Tu progreso (palabras dominadas, respuestas, eventos) va en SQLite, en `~/.local
 npm run tauri build   # .rpm, .deb y AppImage en src-tauri/target/release/bundle/
 ```
 
-## Un curso de otro idioma
+## Una academia nueva
 
-Cada curso tiene su `curso.json` ([docs/curso.schema.json](../docs/curso.schema.json)). De ahí salen el nombre de la app, el identificador, el binario, el alfabeto y el `lang` del texto. Para crear uno: [docs/nuevo-idioma.md](../docs/nuevo-idioma.md).
+Desde la biblioteca, **Crear nueva academia**: eliges el idioma que hablas y el que quieres aprender (con su variante y bandera) y la app lanza Claude Code (`claude -p`) dentro de `outputs/<origen>-<objetivo>/` con los pasos de [docs/comandos/nueva-academia.md](../docs/comandos/nueva-academia.md). Hace falta tener [Claude Code](https://code.claude.com/docs/en/setup) instalado y con la sesión iniciada; usa tu cuenta de Claude, sin clave de API. Claude solo puede leer y escribir archivos y buscar en la web (sin `Bash`). Si no lo tienes, **Copiar instrucciones** da el mismo texto para Cursor u otro agente.
 
-```sh
-cd app
-npm run curso -- ../cursos/de-es dev      # abre la app de ese curso
-npm run curso -- ../cursos/de-es build    # instaladores
-npm run curso -- de-es build -- --bundles rpm   # lo que va detrás de -- pasa a tauri
-```
+Cuando está montada, eliges nivel: el iceberg (lo que reconoces de cada nivel) y un test de lectura de 20 preguntas que corrige la propia app.
 
-En vez de la ruta vale el id (`de-es`, `tr-es`). El comando escribe `src-tauri/tauri.curso.json` (nombre, identificador, binario y título de la ventana) y compila con `LA_CURSO=<id>`: el ejecutable busca ese curso en el repositorio clonado (`cursos/<id>/`) subiendo desde la carpeta actual o la del ejecutable. Si no lo encuentra, se elige en **Ajustes** (vale la carpeta del curso o la raíz del repositorio).
-
-- En Fedora salen `.rpm`, `.deb` y AppImage. El `.exe` (NSIS) y el `.msi` se compilan en Windows: desde Linux la compilación cruzada de Tauri es experimental. Para no necesitar un Windows, GitHub → Actions → **Ejecutable de un curso** → *Run workflow* con el id del curso: compila en Linux y Windows y deja los instaladores en los artefactos del run.
-- Cada curso guarda su progreso aparte, porque el SQLite va en la carpeta de su identificador. El turco conserva `com.rubeniriso.turkishacademy`: no cambies el identificador de un curso ya empezado o la app empezará de cero.
+- Un solo ejecutable para todas las academias. En Fedora salen `.rpm`, `.deb` y AppImage; el `.exe` (NSIS) y el `.msi` se compilan en Windows o desde GitHub → Actions → **Ejecutable** → *Run workflow*.
+- El identificador sigue siendo `com.rubeniriso.turkishacademy`: así la app encuentra el SQLite de antes y lo copia a `outputs/es-tr/academia.db` al abrir el turco por primera vez.
 - La interfaz sigue en español; la traducción al idioma de origen va en un issue aparte (#44).
 
 ## Probar
 
 ```sh
 npm run check                       # tipos de Svelte y TypeScript
-cd src-tauri && cargo test          # lectura del repo y SQLite
+cd src-tauri && cargo test          # biblioteca, lectura de academias y SQLite
 python3 ../programa/convertir_dia.py 1   # regenera dias/01/dia.json y lo valida
 ```
 

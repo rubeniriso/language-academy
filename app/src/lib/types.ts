@@ -184,6 +184,8 @@ export interface Curso {
 export interface Academia extends Curso {
   ruta: string;
   dias: number;
+  /** Carpeta del repositorio de la que se copió (cursos de antes de la biblioteca). */
+  importada_de?: string;
   estado: "montando" | "nivel" | "lista";
 }
 

@@ -529,6 +529,32 @@ mod tests {
         assert_eq!(l[0]["id"], "es-de");
     }
 
+    #[test]
+    fn importa_el_turco_de_verdad_y_su_sqlite() {
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
+        let base = tmp("turco");
+        let out = base.join("outputs");
+        let r = importar_curso(&raiz, &out).unwrap();
+        assert_eq!(r["id"], "es-tr");
+        let d = out.join("es-tr");
+        let l = listar(&out);
+        assert!(l[0]["dias"].as_u64().unwrap() >= 7, "{}", l[0]["dias"]);
+        assert!(repo::leer_correccion(&d, 1, None).is_some());
+        assert!(d.join("programa/estado.json").is_file());
+        // El SQLite de antes, en la carpeta de datos de su identificador.
+        let datos = base.join("datos/com.rubeniriso.languageacademy");
+        let viejo = base.join("datos/com.rubeniriso.turkishacademy");
+        fs::create_dir_all(&viejo).unwrap();
+        let db = crate::db::Db::abrir(&viejo.join("academy.db")).unwrap();
+        db.fijar_dominada("ev", true).unwrap();
+        drop(db);
+        assert!(migrar_db(&datos, &d).unwrap().is_some());
+        let nueva = crate::db::Db::abrir(&d.join(DB)).unwrap();
+        assert_eq!(nueva.dominadas().unwrap(), vec!["ev".to_string()]);
+        // Una vez migrado, no se vuelve a copiar.
+        assert!(migrar_db(&datos, &d).unwrap().is_none());
+    }
+
     fn academia_con_test(base: &Path) -> PathBuf {
         let d = base.join("es-ja");
         fs::create_dir_all(&d).unwrap();

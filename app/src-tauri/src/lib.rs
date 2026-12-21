@@ -230,6 +230,15 @@ fn instrucciones_academia(app: State<App>, id: String) -> R<String> {
     Ok(claude::instrucciones(&repo::leer_curso(&dir), &dir))
 }
 
+/// escritura.md o idioma.md de una academia, para enseñarlos antes de elegir nivel.
+#[tauri::command]
+fn texto_academia(app: State<App>, id: String, archivo: String) -> R<Option<String>> {
+    if !["escritura.md", "idioma.md"].contains(&archivo.as_str()) {
+        return Err(format!("{archivo} no se puede leer desde aquí"));
+    }
+    Ok(std::fs::read_to_string(app.academia(&id)?.join(archivo)).ok())
+}
+
 // ── Nivel de partida: iceberg y test ──
 
 #[tauri::command]
@@ -514,6 +523,7 @@ pub fn run() {
             cancelar_montaje,
             estado_montaje,
             instrucciones_academia,
+            texto_academia,
             get_iceberg,
             get_test,
             corregir_test,

@@ -66,15 +66,9 @@ python3 programa/crear_curso.py comprobar cursos/de-es
 
 Después, `/nuevo-dia` dentro de la carpeta del curso, con las mismas reglas de AGENTS.md: un foco, historia escrita para ese foco, guía de gramática, drill y cierre. `programa/convertir_dia.py 1 --curso cursos/de-es` genera `dias/01/dia.json`.
 
-## 6. El ejecutable
+## 6. En la app
 
-```sh
-cd app
-npm run curso -- ../cursos/de-es dev     # probar
-npm run curso -- ../cursos/de-es build   # instaladores
-```
-
-Más en [app/README.md](../app/README.md#un-curso-de-otro-idioma).
+Este procedimiento es el de los cursos del repositorio (`cursos/`). Para una academia nueva de la biblioteca, la app usa [comandos/nueva-academia.md](comandos/nueva-academia.md), que añade la escritura, el vocabulario por nivel, el iceberg y el test de nivel. Un curso de `cursos/` se pasa a la biblioteca con «Traer a la biblioteca» ([academias.md](academias.md)).
 
 ## Fuentes, por orden de preferencia
 

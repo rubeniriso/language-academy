@@ -6,7 +6,7 @@
   import { OPCIONES_ANKI } from "#lib/srs.ts";
 
   let repo = $state<string | null>(null);
-  let ruta = $state("");
+  let outputs = $state<string | null>(null);
   let msg = $state("");
 
   let nuevas = $state(OPCIONES_ANKI.nuevas_dia);
@@ -15,7 +15,7 @@
 
   onMount(async () => {
     repo = await api.repo();
-    ruta = repo ?? "";
+    outputs = (await api.biblioteca().catch(() => null))?.outputs ?? null;
     await repaso.cargar();
     nuevas = repaso.opciones.nuevas_dia;
     repasos = repaso.opciones.repasos_dia;
@@ -31,17 +31,12 @@
 
   async function elegir() {
     const { open } = await import("@tauri-apps/plugin-dialog");
-    const r = await open({ directory: true, title: `Carpeta del curso ${curso.datos.nombre}` });
-    if (typeof r === "string") ruta = r;
-  }
-
-  async function guardar() {
+    const r = await open({ directory: true, title: "Carpeta outputs/ con tus academias" });
+    if (typeof r !== "string") return;
     try {
-      await api.setRepo(ruta);
-      repo = await api.repo();
-      ruta = repo ?? ruta;
-      await curso.cargar();
-      msg = "Guardado.";
+      await api.fijarOutputs(r);
+      outputs = r;
+      msg = "Guardado. La biblioteca leerá las academias de ahí.";
     } catch (e) {
       msg = String(e);
     }
@@ -49,24 +44,22 @@
 </script>
 
 <h1>Ajustes</h1>
-<p class="sub">La app lee los días de la carpeta del curso y guarda tu progreso en local.</p>
+<p class="sub">Cada academia guarda sus días y tu progreso en su carpeta de <code>outputs/</code>.</p>
 
 <div class="card" style="max-width: 720px; margin-bottom: 16px">
-  <h3>Curso</h3>
+  <h3>Academia</h3>
   <p><b>{curso.datos.nombre}</b>: aprendes <b>{curso.objetivo}</b> desde el <b>{curso.origen}</b>, de {curso.datos.nivel.inicio} a {curso.datos.nivel.meta}.</p>
-  <p class="note">Sale de <code>curso.json</code>. Para otro idioma o nivel: <code>docs/nuevo-idioma.md</code> en el repositorio.</p>
+  {#if repo}<p class="note">Carpeta: <code>{repo}</code>. Ahí están sus días, su gramática y tu progreso (<code>academia.db</code>).</p>{/if}
+  <a class="btn" href="/biblioteca">Cambiar de academia</a>
 </div>
 
 <div class="card" style="max-width: 720px">
-  <h3>Carpeta del curso</h3>
+  <h3>Biblioteca</h3>
   {#if api.enTauri}
-    <div class="fila">
-      <input bind:value={ruta} placeholder="/home/ruben/turkish-academy" />
-      <button class="btn" onclick={elegir}>Elegir…</button>
-      <button class="btn primary" onclick={guardar} disabled={!ruta || ruta === repo}>Guardar</button>
-    </div>
-    <p class="note">La carpeta del curso (con <code>curso.json</code> y <code>dias/</code>) o el repositorio clonado que la contiene en <code>cursos/</code>. También se puede fijar con la variable <code>LANGUAGE_ACADEMY_CURSO</code>.</p>
-    {#if msg}<p class:error={msg !== "Guardado."}>{msg}</p>{/if}
+    <p>Las academias se leen de <code>{outputs ?? "(sin elegir)"}</code>.</p>
+    <button class="btn" onclick={elegir}>Elegir otra carpeta…</button>
+    <p class="note">También se puede fijar con la variable <code>LANGUAGE_ACADEMY_OUTPUTS</code>. Si la mueves, mueve también las academias: cada una lleva dentro su progreso.</p>
+    {#if msg}<p class:error={!msg.startsWith("Guardado")}>{msg}</p>{/if}
   {:else}
     <p class="note">Modo navegador (desarrollo): se lee el repo desde el servidor de Vite y lo tuyo se guarda en el navegador.</p>
   {/if}
@@ -88,6 +81,5 @@
   .limites { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
   .limites label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
   .limites input { width: 120px; flex: none; }
-  .fila { display: flex; gap: 8px; margin-bottom: 12px; }
   input { flex: 1; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 9px; padding: 8px 12px; font: inherit; }
 </style>

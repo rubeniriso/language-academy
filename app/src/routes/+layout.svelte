@@ -7,13 +7,19 @@
   import { curso } from "#lib/curso.svelte.ts";
   import Buscador from "#lib/components/Buscador.svelte";
   import { instalarCopiaLimpia } from "#lib/copia.ts";
+  import Bandera from "#lib/components/Bandera.svelte";
+  import { banderaDe } from "#lib/idiomas.ts";
 
   let { children } = $props();
   let tema = $state("light");
   let principal: HTMLElement | undefined = $state();
 
+  const enBiblioteca = $derived(page.url.pathname.startsWith("/biblioteca"));
+  const banderas = $derived(curso.datos.banderas ?? { origen: banderaDe(curso.datos.origen.codigo), objetivo: banderaDe(curso.datos.objetivo.codigo) });
+
   onMount(() => {
     tema = document.documentElement.dataset.theme ?? "light";
+    if (page.url.pathname.startsWith("/biblioteca")) return;
     dominadas.cargar();
     repaso.cargar();
     // El contador de la navegación sigue al reloj: tarjetas en aprendizaje que vencen, día nuevo a las 4:00.
@@ -42,9 +48,16 @@
     href === "/" ? page.url.pathname === "/" : page.url.pathname.startsWith(href) || (href === "/dias" && page.url.pathname.startsWith("/dia/"));
 </script>
 
+{#if enBiblioteca}
+  <main class="sola">{@render children()}</main>
+{:else}
 <div class="app">
   <aside class="nav">
     <div class="brand"><span class="mark">{curso.siglas}</span>{curso.datos.nombre}</div>
+    <a class="biblio" href="/biblioteca" title="Volver a la biblioteca de academias">
+      <Bandera codigo={banderas.origen} ancho={22} /><span>→</span><Bandera codigo={banderas.objetivo} ancho={22} />
+      <span class="txt">Biblioteca</span>
+    </a>
     {#each nav as n}
       <a href={n.href} class:on={activo(n.href)}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html n.icon}</svg>
@@ -63,6 +76,7 @@
   </main>
   <Buscador raiz={principal} />
 </div>
+{/if}
 
 <style>
   .app { display: grid; grid-template-columns: 232px 1fr; min-height: 100vh; }
@@ -76,4 +90,7 @@
   .spacer { flex: 1; }
   .theme-btn { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 8px 10px; }
   main { padding: 28px 40px 60px; max-width: 1240px; min-width: 0; }
+  main.sola { margin: 0 auto; max-width: 1180px; }
+  .nav a.biblio { gap: 6px; margin-bottom: 12px; border: 1px solid var(--line); font-size: 13px; }
+  .biblio .txt { margin-left: 4px; }
 </style>

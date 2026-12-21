@@ -2,13 +2,14 @@
 
 Historias y ejercicios para aprender un idioma desde otro, de A1 a C2. Cada día dura una hora y media y tiene un solo foco. El primer curso es **Turkish Academy**: turco desde español, B1 → C1, en la raíz de este repositorio.
 
-## Cursos
+## Academias
 
-Cada curso es una carpeta con `curso.json` (idioma que se aprende, idioma del alumno, nivel de partida y meta, nombre de la app) y la misma estructura que el turco: `dias/`, `gramatica/`, `analitica/`, `programa/`. El turco vive en la raíz; los demás, en `cursos/<objetivo>-<origen>/`.
+La app abre una **biblioteca**: cada carpeta `outputs/<origen>-<objetivo>/` es una academia (`outputs/es-tr` es turco para quien habla español). `outputs/` está en `.gitignore`, así que cada usuario tiene las suyas. Todo el detalle: [docs/academias.md](docs/academias.md).
 
-- **Crear un curso**: `/nuevo-idioma de es B1` en Claude Code o en Cursor (con cualquier modelo, también Grok), o a mano con [docs/nuevo-idioma.md](docs/nuevo-idioma.md). Analiza el idioma con fuentes, escribe su currículo A1–C2 (`curriculo.json`), su gramática y el progreso de partida según tu nivel.
-- **Estudiar**: cada alumno clona el repositorio y usa Claude Code o Cursor para corregir sus hojas y escribir el día siguiente (`/corregir`, `/nuevo-dia`). La app solo lee la carpeta del curso.
-- **Ejecutable de un curso**: `cd app && npm run curso -- ../cursos/de-es build` (Linux: .deb, .rpm, AppImage; Windows: .exe y .msi). También desde GitHub Actions → «Ejecutable de un curso». Detalles en [app/README.md](app/README.md#un-curso-de-otro-idioma).
+- **Crear una academia**: en la app, «Crear nueva academia». Eliges los dos idiomas y la app lanza Claude Code, que monta el análisis del idioma, el currículo A1–C2, el vocabulario, la gramática, el iceberg de niveles y un test de 20 preguntas. Sin Claude Code, «Copiar instrucciones» sirve para Cursor u otro agente.
+- **Estudiar**: historias con ejercicios, guías de gramática y repaso SRS. Para corregir la hoja y escribir el día siguiente, `/corregir` y `/nuevo-dia` en Claude Code o Cursor, abiertos en la carpeta de la academia.
+- **Los cursos de antes** (el turco de la raíz y `cursos/*`) siguen en el repositorio. La biblioteca los copia a `outputs/` con un botón, y se puede repetir para traer los días nuevos.
+- **Ejecutable**: uno solo para todas las academias. `cd app && npm run tauri build`, o GitHub Actions → «Ejecutable».
 
 ## El curso de turco
 

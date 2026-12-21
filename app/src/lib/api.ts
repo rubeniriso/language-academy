@@ -136,6 +136,13 @@ export const api = {
   /** academia.json de la academia abierta. */
   curso: (): Promise<Curso> => (enTauri ? invoke("get_curso") : getJSON<Curso>("curso.json")),
 
+  /** Abre un enlace en el navegador del sistema (en la app de escritorio, un <a> no sale fuera). */
+  async abrirEnlace(url: string): Promise<void> {
+    if (!enTauri) return void window.open(url, "_blank", "noreferrer");
+    const { openUrl } = await import("@tauri-apps/plugin-opener");
+    await openUrl(url);
+  },
+
   // ── Biblioteca de academias (outputs/<origen>-<objetivo>/). Solo en la app de escritorio. ──
 
   async biblioteca(): Promise<Biblioteca> {
@@ -157,6 +164,7 @@ export const api = {
   cancelarMontaje: (id: string): Promise<void> => invoke("cancelar_montaje", { id }),
   estadoMontaje: (id: string): Promise<EstadoMontaje> => invoke("estado_montaje", { id }),
   instrucciones: (id: string): Promise<string> => invoke("instrucciones_academia", { id }),
+  textoAcademia: (id: string, archivo: "escritura.md" | "idioma.md"): Promise<string | null> => invoke("texto_academia", { id, archivo }),
   iceberg: (id: string): Promise<Iceberg> => invoke("get_iceberg", { id }),
   test: (id: string): Promise<{ instrucciones?: string; preguntas: PreguntaTest[] }> => invoke("get_test", { id }),
   corregirTest: (id: string, respuestas: (number | null)[]): Promise<ResultadoTest> => invoke("corregir_test", { id, respuestas }),

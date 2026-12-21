@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="light">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bibliotecas de academias</title>
+<meta name="claude:search" content="Mockup interactivo de una app de idiomas con biblioteca de academias: cartas con banderas de origen y destino, pantalla para crear una academia nueva con desplegables de idiomas, progreso mientras Claude monta el currículo, un iceberg de niveles A1 a C2 para marcar lo que se conoce, un test de lectura de 20 preguntas y la elección de nivel. Incluye un informe de viabilidad.">
+<style>
+:root {
+  --bg: #f6f4ef; --surface: #ffffff; --surface-2: #f0ede6; --ink: #1d2125; --ink-2: #4a5057; --muted: #7a7f86;
+  --line: #e3dfd6; --accent: #2f6b5a; --accent-ink: #ffffff; --accent-soft: #e3efe9;
+  --ok: #2e7d4f; --ok-soft: #e4f3ea; --bad: #b4432d; --bad-soft: #f9e6e1; --warn: #9a6a12;
+  --ice-1: #f3f8fb; --ice-2: #dcebf3; --ice-3: #bcd7e6; --ice-4: #93bcd4; --ice-5: #6a9fbf; --ice-6: #4a7f9f;
+  --sea: #cfe3ee; --sky: #eaf3f8; --sea-deep: #8fb4c9;
+  --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.05);
+  --ui: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif; --read: "Literata", "Source Serif 4", Georgia, serif;
+}
+[data-theme="dark"] {
+  --bg: #131518; --surface: #1b1e22; --surface-2: #22262b; --ink: #e7e4dd; --ink-2: #c3c0b8; --muted: #8c9198;
+  --line: #2d3137; --accent: #7cc2a9; --accent-ink: #10231c; --accent-soft: #1f3129;
+  --ok: #73c491; --ok-soft: #1c2e23; --bad: #ec8d76; --bad-soft: #35211c; --warn: #e3b25c;
+  --ice-1: #3a4a55; --ice-2: #34505f; --ice-3: #2e5568; --ice-4: #295a70; --ice-5: #245c75; --ice-6: #1f5a77;
+  --sea: #16242d; --sky: #1b2328; --sea-deep: #0f1a21;
+  --shadow: 0 1px 2px rgba(0,0,0,.3);
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--ui); font-size: 15px; line-height: 1.5; }
+button, select, input { font: inherit; color: inherit; }
+header.top { position: sticky; top: 0; z-index: 5; background: var(--bg); border-bottom: 1px solid var(--line); }
+.top-in { max-width: 1180px; margin: 0 auto; padding: 14px 24px; display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; }
+.brand .mark { width: 28px; height: 28px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-size: 13px; }
+.steps { display: flex; gap: 4px; flex-wrap: wrap; flex: 1; }
+.steps button { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--ink-2); cursor: pointer; }
+.steps button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.theme { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 6px 10px; cursor: pointer; }
+main { max-width: 1180px; margin: 0 auto; padding: 28px 24px 80px; }
+section.screen { display: none; }
+section.screen.on { display: block; }
+h1 { font-size: 26px; margin: 0 0 4px; letter-spacing: -.01em; }
+h2 { font-size: 18px; margin: 0 0 10px; }
+.sub { color: var(--muted); margin: 0 0 24px; }
+.note { font-size: 13px; color: var(--muted); border-left: 3px solid var(--line); padding: 4px 0 4px 12px; margin: 22px 0 0; max-width: 760px; }
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px 20px; box-shadow: var(--shadow); }
+.btn { border: 1px solid var(--line); background: var(--surface); padding: 9px 16px; border-radius: 9px; font-weight: 600; cursor: pointer; }
+.btn.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.btn:disabled { opacity: .5; cursor: default; }
+.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 600; padding: 2px 9px; border-radius: 99px; background: var(--surface-2); color: var(--ink-2); }
+.chip.ok { background: var(--ok-soft); color: var(--ok); }
+.chip.todo { background: var(--accent-soft); color: var(--accent); }
+.chip.wait { color: var(--warn); }
+code { font-size: 13px; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+
+/* Flujo */
+.flow { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; margin: 0 0 28px; }
+.flow .f { flex: 1; min-width: 130px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 13px; }
+.flow .f b { display: block; font-size: 13px; }
+.flow .f span { color: var(--muted); }
+.flow .f.claude { border-color: var(--accent); background: var(--accent-soft); }
+.flow .ar { align-self: center; color: var(--muted); }
+
+/* Biblioteca */
+.lib { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 18px; }
+.acad { background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: var(--shadow); display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; transition: transform .12s, border-color .12s; text-align: center; }
+.acad:hover { transform: translateY(-2px); border-color: var(--accent); }
+.acad .flag { width: 96px; height: 64px; border-radius: 8px; overflow: hidden; box-shadow: 0 0 0 1px rgba(0,0,0,.08), 0 2px 6px rgba(0,0,0,.08); }
+.acad .flag svg { display: block; width: 100%; height: 100%; }
+.acad .down { font-size: 22px; color: var(--muted); line-height: 1; margin: 2px 0; }
+.acad .name { font-weight: 700; margin-top: 8px; }
+.acad .meta { font-size: 13px; color: var(--muted); }
+.acad .path { font-size: 12px; color: var(--muted); font-family: ui-monospace, monospace; }
+.acad.new { border-style: dashed; justify-content: center; min-height: 260px; background: transparent; box-shadow: none; }
+.acad.new .plus { width: 64px; height: 64px; border-radius: 50%; display: grid; place-items: center; font-size: 34px; background: var(--accent-soft); color: var(--accent); }
+.tree { font-family: ui-monospace, monospace; font-size: 12.5px; line-height: 1.55; white-space: pre; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; overflow-x: auto; color: var(--ink-2); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; margin-top: 28px; }
+@media (max-width: 860px) { .two { grid-template-columns: 1fr; } }
+
+/* Nueva academia */
+.new-grid { display: grid; grid-template-columns: 1.1fr .9fr; gap: 22px; }
+@media (max-width: 860px) { .new-grid { grid-template-columns: 1fr; } }
+label.f { display: block; font-size: 13px; font-weight: 600; color: var(--ink-2); margin: 14px 0 6px; }
+select.dd { width: 100%; padding: 10px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); }
+.variant { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 8px; }
+.variant button { border: 1px solid var(--line); background: var(--surface); border-radius: 8px; padding: 4px 10px; font-size: 13px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+.variant button.on { border-color: var(--accent); background: var(--accent-soft); }
+.variant .mini { width: 22px; height: 15px; border-radius: 3px; overflow: hidden; display: inline-block; }
+.variant .mini svg { width: 100%; height: 100%; display: block; }
+.preview { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 26px 10px; }
+.status { display: flex; gap: 10px; align-items: flex-start; padding: 12px 14px; border-radius: 10px; background: var(--ok-soft); color: var(--ok); font-size: 13px; margin-top: 16px; }
+.status.alt { background: var(--surface-2); color: var(--ink-2); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; margin-top: 6px; flex: none; }
+
+/* Montaje */
+.build { display: grid; grid-template-columns: .9fr 1.1fr; gap: 22px; }
+@media (max-width: 860px) { .build { grid-template-columns: 1fr; } }
+.tasks { list-style: none; padding: 0; margin: 0; }
+.tasks li { display: flex; gap: 10px; padding: 9px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.tasks li:last-child { border-bottom: 0; }
+.tasks .ic { width: 20px; text-align: center; flex: none; }
+.tasks li.done .ic { color: var(--ok); }
+.tasks li.run .ic { color: var(--accent); }
+.tasks li.wait { color: var(--muted); }
+.tasks small { display: block; color: var(--muted); font-size: 12px; }
+.log { font-family: ui-monospace, monospace; font-size: 12px; background: #15181b; color: #c9d1c7; border-radius: 12px; padding: 14px; height: 190px; overflow: hidden; line-height: 1.6; }
+.log .t { color: #7cc2a9; }
+.log .m { color: #8c9198; }
+.script h3 { margin: 0 0 6px; font-size: 15px; }
+.kana { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin: 12px 0; }
+.kana div { background: var(--surface-2); border-radius: 8px; text-align: center; padding: 6px 0; font-size: 20px; }
+.kana small { display: block; font-size: 11px; color: var(--muted); }
+.res { display: grid; gap: 8px; margin-top: 10px; }
+.res a { display: flex; justify-content: space-between; gap: 10px; text-decoration: none; color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-size: 14px; }
+.res a span { color: var(--muted); font-size: 12px; }
+
+/* Iceberg */
+.ice-wrap { display: grid; grid-template-columns: 1fr 280px; gap: 22px; align-items: start; }
+@media (max-width: 960px) { .ice-wrap { grid-template-columns: 1fr; } }
+.iceberg { position: relative; border-radius: 18px; overflow: hidden; background: linear-gradient(var(--sky) 0 13%, var(--sea) 13% 40%, var(--sea-deep) 100%); padding: 18px 0 26px; border: 1px solid var(--line); }
+
+.waterline { position: absolute; left: 0; right: 0; border-top: 2px dashed rgba(60,110,140,.45); }
+.waterline span { position: absolute; right: 12px; top: -22px; font-size: 11px; color: #4a7f9f; font-weight: 600; }
+.band { position: relative; margin: 0 auto 4px; padding: 10px 18px 12px; cursor: pointer; transition: filter .15s; }
+.band:hover { filter: brightness(1.03); }
+.band .lv { display: flex; align-items: baseline; gap: 10px; justify-content: center; margin-bottom: 6px; }
+.band .lv b { font-size: 16px; }
+.band .lv span { font-size: 12px; color: var(--ink-2); }
+.band .items { display: flex; flex-wrap: wrap; gap: 5px; justify-content: center; }
+.band .it { white-space: nowrap; border: 1px solid rgba(0,0,0,.12); background: rgba(255,255,255,.72); border-radius: 99px; padding: 2px 10px; font-size: 12.5px; cursor: pointer; user-select: none; }
+[data-theme="dark"] .band .it { background: rgba(0,0,0,.25); border-color: rgba(255,255,255,.12); }
+.band .it.k { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.band .it.k::before { content: "✓ "; }
+.band.comfort { outline: 3px solid var(--accent); outline-offset: -3px; }
+.band .lv .here { color: var(--accent-ink) !important; font-size: 11px; font-weight: 700; background: var(--accent); color: var(--accent-ink); border-radius: 6px; padding: 1px 7px; }
+.side h3 { margin: 0 0 8px; font-size: 14px; color: var(--ink-2); }
+.meter { display: grid; grid-template-columns: 34px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; margin: 6px 0; }
+.meter .bar { height: 8px; background: var(--surface-2); border-radius: 99px; overflow: hidden; }
+.meter .bar i { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+
+/* Test */
+.test { max-width: 760px; }
+.progress { display: flex; gap: 3px; margin: 0 0 18px; }
+.progress i { flex: 1; height: 6px; border-radius: 3px; background: var(--surface-2); }
+.progress i.d { background: var(--accent); }
+.progress i.c { background: var(--ink-2); }
+.reading { font-family: var(--read); font-size: 22px; line-height: 1.9; background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 20px 24px; }
+.q { font-weight: 600; margin: 20px 0 10px; }
+.opts { display: grid; gap: 8px; }
+.opts button { text-align: left; border: 1px solid var(--line); background: var(--surface); padding: 11px 14px; border-radius: 10px; cursor: pointer; }
+.opts button.sel { border-color: var(--accent); background: var(--accent-soft); }
+.lvtag { float: right; }
+
+/* Resultado */
+.result { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; max-width: 860px; }
+@media (max-width: 760px) { .result { grid-template-columns: 1fr; } }
+.choice { text-align: center; padding: 26px 20px; cursor: pointer; border-width: 2px; }
+.choice.on { border-color: var(--accent); }
+.choice .big { font-size: 46px; font-weight: 800; letter-spacing: -.02em; color: var(--accent); line-height: 1.1; }
+.bars { display: flex; gap: 8px; align-items: flex-end; height: 110px; margin: 18px 0 4px; }
+.bars div { flex: 1; text-align: center; font-size: 12px; color: var(--muted); }
+.bars i { display: block; background: var(--accent); border-radius: 6px 6px 0 0; margin-bottom: 4px; }
+
+/* Informe */
+.report { max-width: 840px; }
+.report h2 { margin-top: 28px; }
+.report table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.report th, .report td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; vertical-align: top; }
+.report th { color: var(--ink-2); font-size: 13px; }
+.report li { margin: 6px 0; }
+.verdict { display: flex; gap: 14px; align-items: center; }
+.verdict .big { font-size: 34px; }
+</style>
+</head>
+<body>
+<header class="top"><div class="top-in">
+  <div class="brand"><div class="mark">LA</div>Language Academy</div>
+  <nav class="steps" id="steps"></nav>
+  <button class="theme" id="theme">◐</button>
+</div></header>
+
+<main>
+
+<!-- 1 · BIBLIOTECA -->
+<section class="screen on" data-name="1 · Biblioteca">
+  <div class="flow">
+    <div class="f"><b>Biblioteca</b><span>lee outputs/*/academia.json</span></div><div class="ar">→</div>
+    <div class="f"><b>Nueva academia</b><span>origen y destino</span></div><div class="ar">→</div>
+    <div class="f claude"><b>Claude monta el esqueleto</b><span>currículo, gramática, escritura, test</span></div><div class="ar">→</div>
+    <div class="f"><b>Iceberg</b><span>qué conoces</span></div><div class="ar">→</div>
+    <div class="f"><b>Test de 20</b><span>recomendación</span></div><div class="ar">→</div>
+    <div class="f"><b>Academia</b><span>historias, guías, SRS</span></div>
+  </div>
+  <h1>Tus academias</h1>
+  <p class="sub">Se leen de la carpeta <code>outputs/</code>. Cada carpeta <code>origen-destino</code> es una academia.</p>
+  <div class="lib" id="lib"></div>
+  <div class="two">
+    <div>
+      <h2>Qué hay dentro de <code>outputs/es-tr/</code></h2>
+      <div class="tree">outputs/                      ← en .gitignore
+└── es-tr/                    ← español → turco
+    ├── academia.json         ← antes curso.json: origen, destino, nivel, bandera
+    ├── idioma.md             ← cómo funciona el turco (lo escribe Claude)
+    ├── curriculo.json        ← qué gramática y vocabulario en cada nivel A1–C2
+    ├── iceberg.json          ← los puntos del iceberg y lo que marcaste
+    ├── test-nivel.json       ← las 20 preguntas y tu resultado
+    ├── gramatica/            ← un .md por tema
+    ├── vocabulario/          ← listas por nivel y tema
+    ├── dias/NN/dia.json      ← historias y ejercicios
+    ├── correcciones/
+    ├── analitica/            ← progreso.json, fallos.json
+    └── academia.db           ← SQLite: SRS, respuestas, notas</div>
+    </div>
+    <div>
+      <h2>Al lanzar la app</h2>
+      <div class="card" style="font-size:14px">
+        <p style="margin-top:0">1. Busca <code>outputs/</code> junto al ejecutable (o la que elijas en Ajustes).</p>
+        <p>2. Cada subcarpeta con <code>academia.json</code> sale como carta. Sin ninguna, se abre directamente «Crear nueva academia».</p>
+        <p>3. Recuerda la última academia abierta: con una sola, entra sin preguntar (se puede cambiar en Ajustes).</p>
+        <p style="margin-bottom:0">4. La barra lateral de siempre gana un botón con las dos banderas para volver a la biblioteca.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2 · NUEVA ACADEMIA -->
+<section class="screen" data-name="2 · Nueva academia">
+  <h1>Crear nueva academia</h1>
+  <p class="sub">Elige el idioma que ya hablas y el que quieres aprender.</p>
+  <div class="new-grid">
+    <div class="card">
+      <label class="f" for="src">Hablo</label>
+      <select class="dd" id="src"></select>
+      <div class="variant" id="srcVar"></div>
+      <label class="f" for="dst">Quiero aprender</label>
+      <select class="dd" id="dst"></select>
+      <div class="variant" id="dstVar"></div>
+      <div class="status" id="claudeOk"><div class="dot"></div><div><b>Claude Code detectado</b> (sesión iniciada). La academia se monta con tu suscripción, sin clave de API.</div></div>
+      <div class="status alt"><div class="dot"></div><div>¿Usas Cursor u otra herramienta? «Copiar instrucciones» te da el prompt para pegarlo allí y la app espera a que aparezca la carpeta.</div></div>
+      <div style="display:flex; gap:10px; margin-top:18px; flex-wrap:wrap">
+        <button class="btn primary" id="go">Montar la academia con Claude</button>
+        <button class="btn">Copiar instrucciones</button>
+      </div>
+    </div>
+    <div class="card preview" id="prev"></div>
+  </div>
+  <p class="note">La lista tiene los idiomas principales de Duolingo, sin Klingon ni alto valyrio. En los idiomas que tienen varias banderas posibles (inglés, portugués, español, árabe, chino) se elige la variante: así Claude sabe si enseña inglés británico o americano, portugués de Portugal o de Brasil.</p>
+</section>
+
+<!-- 3 · MONTAJE -->
+<section class="screen" data-name="3 · Claude monta la academia">
+  <h1>Montando español → japonés</h1>
+  <p class="sub">Claude Code trabaja en <code>outputs/es-ja/</code>. Unos 10–20 minutos. Puedes cerrar la ventana: sigue al volver.</p>
+  <div class="build">
+    <div class="card">
+      <ul class="tasks">
+        <li class="done"><span class="ic">✓</span><div>Análisis del idioma<small>idioma.md: escritura, sonidos, orden SOV, partículas, cortesía</small></div></li>
+        <li class="done"><span class="ic">✓</span><div>Escritura distinta al español<small>Hiragana, katakana y kanji: plan y recursos externos</small></div></li>
+        <li class="run"><span class="ic">◐</span><div>Currículo A1–C2<small>gramática por nivel (equivalencia aproximada con el JLPT)</small></div></li>
+        <li class="wait"><span class="ic">○</span><div>Vocabulario por nivel y tema<small>listas con lectura en kana y traducción</small></div></li>
+        <li class="wait"><span class="ic">○</span><div>Gramática<small>un tema por archivo; completos los de A1–A2, resumen el resto</small></div></li>
+        <li class="wait"><span class="ic">○</span><div>Iceberg y test de nivel<small>~40 puntos para marcar y 20 preguntas de lectura</small></div></li>
+        <li class="wait"><span class="ic">○</span><div>Comprobación<small>la app valida los JSON antes de abrir la academia</small></div></li>
+      </ul>
+    </div>
+    <div>
+      <div class="log" id="log"></div>
+      <div class="card script" style="margin-top:16px">
+        <h3>Sección nueva: «Escritura» <span class="chip todo">solo en idiomas con otro alfabeto</span></h3>
+        <div style="font-size:14px; color:var(--ink-2)">El japonés usa tres sistemas. La academia no enseña a trazar kana desde cero: para eso hay apps mejores y gratis. Antes de los días, Claude propone dos semanas con estas fuentes y la academia escribe en kana con furigana hasta que marques que lees hiragana y katakana.</div>
+        <div class="kana"><div>あ<small>a</small></div><div>い<small>i</small></div><div>う<small>u</small></div><div>え<small>e</small></div><div>お<small>o</small></div></div>
+        <div class="res">
+          <a href="#">Tofugu · Learn Hiragana / Katakana <span>guía web gratuita</span></a>
+          <a href="#">Anki + mazo de kana <span>gratis en escritorio y Android</span></a>
+          <a href="#">Duolingo · pestaña Caracteres <span>práctica de kana gratuita</span></a>
+        </div>
+        <p class="note" style="margin-top:12px">Ejemplo de mockup. En la app real, Claude busca y comprueba las fuentes en el momento de crear la academia; para el coreano, por ejemplo, la unidad 0 de How to Study Korean (hangul).</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 4 · ICEBERG -->
+<section class="screen" data-name="4 · Iceberg">
+  <h1>¿Hasta dónde llegas en japonés?</h1>
+  <p class="sub">Toca los puntos que reconoces. Luego toca la franja del nivel en el que te sientes cómodo. Lo que marques nace en «medio»; lo que no, en «desconocido».</p>
+  <div class="ice-wrap">
+    <div class="iceberg" id="ice"><div class="waterline"><span>lo que se ve al empezar</span></div></div>
+    <div class="side">
+      <div class="card">
+        <h3>Lo que reconoces</h3>
+        <div id="meters"></div>
+        <p style="font-size:13px; color:var(--muted)">Tu elección: <b id="comfortTxt">sin elegir</b></p>
+        <button class="btn primary" style="width:100%" data-goto="5">Hacer el test de 20 preguntas</button>
+        <button class="btn" style="width:100%; margin-top:8px" data-goto="6">Saltar el test</button>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · TEST -->
+<section class="screen" data-name="5 · Test de lectura">
+  <div class="test">
+    <h1>Test de lectura</h1>
+    <p class="sub">20 preguntas, de A1 a C1 (4 por nivel). Sin tiempo. Si no lo sabes, «No lo sé» cuenta mejor que adivinar.</p>
+    <div class="progress" id="prog"></div>
+    <div><span class="chip lvtag">A2</span><b>Pregunta 7 de 20</b></div>
+    <div class="reading" lang="ja" style="margin-top:12px">きのう、ともだちと こうえんに いきました。てんきが よかったので、ベンチで おべんとうを たべました。</div>
+    <div class="q">¿Por qué comieron en un banco?</div>
+    <div class="opts" id="opts">
+      <button>Porque el restaurante estaba cerrado.</button>
+      <button>Porque hacía buen tiempo.</button>
+      <button>Porque llovía y no había otro sitio.</button>
+      <button>Porque no tenían dinero.</button>
+      <button style="color:var(--muted)">No lo sé</button>
+    </div>
+    <div style="display:flex; justify-content:space-between; margin-top:20px">
+      <button class="btn">← Anterior</button>
+      <button class="btn primary" data-goto="6">Siguiente →</button>
+    </div>
+    <p class="note">Las preguntas las escribe Claude al montar la academia y la app las corrige sola (son de opción única), sin volver a llamar a Claude. Cada nivel cuenta como superado con 3 de 4.</p>
+  </div>
+</section>
+
+<!-- 6 · RESULTADO -->
+<section class="screen" data-name="6 · Elegir nivel">
+  <h1>¿Dónde empiezas?</h1>
+  <p class="sub">El test y tu iceberg no coinciden del todo. Tú decides.</p>
+  <div class="card" style="max-width:860px; margin-bottom:18px">
+    <b style="font-size:14px">Aciertos por nivel</b>
+    <div class="bars">
+      <div><i style="height:100px"></i>A1 · 4/4</div>
+      <div><i style="height:75px"></i>A2 · 3/4</div>
+      <div><i style="height:50px"></i>B1 · 2/4</div>
+      <div><i style="height:25px; opacity:.6"></i>B2 · 1/4</div>
+      <div><i style="height:4px; opacity:.4"></i>C1 · 0/4</div>
+    </div>
+  </div>
+  <div class="result">
+    <div class="card choice" data-c="0"><div class="chip">Tu elección en el iceberg</div><div class="big" id="yourLv">B1</div><div style="color:var(--muted); font-size:14px">Empiezas con los puntos de B1 que no marcaste</div></div>
+    <div class="card choice on" data-c="1"><div class="chip ok">Recomendación del test</div><div class="big">A2</div><div style="color:var(--muted); font-size:14px">Fallaste 2 de 4 en B1: repasas A2 rápido y sigues</div></div>
+  </div>
+  <div style="margin-top:20px; display:flex; gap:10px"><button class="btn primary">Empezar la academia</button><button class="btn" data-goto="4">Volver al iceberg</button></div>
+  <p class="note">Al empezar, la app escribe el nivel en <code>analitica/progreso.json</code> y Claude escribe el día 1 con <code>/nuevo-dia</code>. Desde ahí, todo es como en Turkish Academy: historia, comprensión, guía, drill, corrección y repaso SRS.</p>
+</section>
+
+<!-- 7 · INFORME -->
+<section class="screen" data-name="7 · Factibilidad">
+  <div class="report">
+    <div class="verdict"><div class="big">✅</div><div><h1>Es factible</h1><div class="sub" style="margin:0">Casi todo ya existe en la app; lo nuevo es la biblioteca, el montaje con Claude, el iceberg y el test.</div></div></div>
+
+    <h2>Cómo se conecta la app con Claude</h2>
+    <table>
+      <tr><th>Opción</th><th>A favor</th><th>En contra</th></tr>
+      <tr><td><b>Lanzar Claude Code</b> (<code>claude -p … --output-format stream-json</code>) desde Rust, con la carpeta de la academia como directorio de trabajo</td><td>Usa la suscripción, sin clave de API. Reutiliza <code>docs/comandos/</code> tal cual. Puede buscar en la web y comprobar formas. Se ve el progreso en directo.</td><td>Hay que tener Claude Code instalado y con sesión. Un montaje gasta bastante cuota.</td></tr>
+      <tr><td>API de Anthropic con tu clave</td><td>No depende de nada instalado.</td><td>Pago por uso, guardar la clave, y rehacer en la app todo lo que hoy hacen los comandos (leer y escribir archivos, validar).</td></tr>
+      <tr><td>Solo «Copiar instrucciones»</td><td>Vale para Cursor, Grok o cualquier agente.</td><td>Manual: pegas el prompt y vuelves a la app.</td></tr>
+    </table>
+    <p><b>Recomiendo la primera, con la tercera como alternativa siempre visible.</b> Respeta tu decisión del 9 de diciembre de no meter la API en la app: la app no habla con Claude, solo lanza el Claude Code que ya usas.</p>
+
+    <h2>Qué cambiaría</h2>
+    <ol>
+      <li><b>El orden del nombre de carpeta.</b> Hoy <code>cursos/es-tr</code> significa «español para un turco» (destino-origen). Tú propones <code>outputs/es-tr</code> = «español → turco» (origen-destino). Me parece más claro, pero es al revés que ahora: el curso de Sena pasaría a <code>outputs/tr-es</code> y el tuyo a <code>outputs/es-tr</code>. Lo cambio en todas partes de una vez para que no convivan los dos órdenes.</li>
+      <li><b>Que <code>outputs/</code> no pierda el historial.</b> Si todo va a <code>.gitignore</code>, tus días dejan de pasar por PR y CI, y una carpeta borrada no se recupera. Propongo que cada academia pueda ser su propio repo git (un botón «Guardar copia en GitHub» opcional), o como mínimo copias automáticas.</li>
+      <li><b>Un solo ejecutable.</b> Con la biblioteca ya no hace falta compilar uno por curso (<code>npm run curso -- id build</code>): se quita.</li>
+      <li><b>El SQLite dentro de cada academia</b> (<code>outputs/es-tr/academia.db</code>) en vez de en la carpeta de datos de la app. Así una academia es una carpeta que se copia entera. Al primer arranque, la app mueve tu base actual (<code>com.rubeniriso.turkishacademy</code>) a <code>outputs/es-tr/</code> y deja una copia.</li>
+      <li><b>Banderas por variante, no por idioma.</b> Inglés con UK por defecto, pero con opción EE. UU.; portugués Portugal o Brasil; árabe y chino también tienen varias. Usaría el paquete <code>flag-icons</code> (SVG): los emojis de bandera no se ven en Windows.</li>
+      <li><b>El test lo corrige la app.</b> 20 preguntas de opción única, 4 por nivel A1–C1, con «No lo sé». Claude solo las escribe al montar; corregir no gasta cuota.</li>
+      <li><b>MCER aproximado en idiomas asiáticos.</b> El japonés y el chino se miden con JLPT y HSK; el iceberg diría «B1 ≈ N3» para que cuadre con lo que encuentres fuera.</li>
+      <li><b>Montaje por etapas y reanudable.</b> Cada paso escribe su archivo y la app sabe dónde se quedó si se corta. Iceberg y test van primero, para no esperar al currículo entero antes de elegir nivel.</li>
+      <li><b>Las reglas generales salen de AGENTS.md.</b> Lo que es del turco (TDK, Lenguia, Sena y Rubén en cada historia) pasa a <code>outputs/es-tr/idioma.md</code>, y el prompt general (<code>docs/comandos/nuevo-idioma.md</code>) se amplía con la sección de escritura y recursos externos.</li>
+    </ol>
+
+    <h2>Fases</h2>
+    <ol>
+      <li>Biblioteca y migración a <code>outputs/</code> (turco y curso de Sena, SQLite incluido).</li>
+      <li>Pantalla «Nueva academia» + lanzar Claude Code con progreso en directo.</li>
+      <li>Prompt general ampliado: escritura, recursos, iceberg y test.</li>
+      <li>Iceberg, test y elección de nivel.</li>
+    </ol>
+  </div>
+</section>
+</main>
+
+<script>
+// ---------- Banderas (simplificadas para el mockup; en la app, flag-icons) ----------
+const W = 60, H = 40;
+function svg(inner) { return `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice" xmlns="http://www.w3.org/2000/svg">${inner}</svg>`; }
+function star(cx, cy, r, rot = -90) {
+  let p = [];
+  for (let i = 0; i < 10; i++) {
+    const a = (rot + i * 36) * Math.PI / 180, rr = i % 2 ? r * 0.382 : r;
+    p.push((cx + rr * Math.cos(a)).toFixed(2) + "," + (cy + rr * Math.sin(a)).toFixed(2));
+  }
+  return p.join(" ");
+}
+function tri(a, b, c) { return `<rect width="20" height="40" fill="${a}"/><rect x="20" width="20" height="40" fill="${b}"/><rect x="40" width="20" height="40" fill="${c}"/>`; }
+function hor(a, b, c) { return `<rect width="60" height="13.4" fill="${a}"/><rect y="13.3" width="60" height="13.4" fill="${b}"/><rect y="26.6" width="60" height="13.4" fill="${c}"/>`; }
+const F = {
+  es: svg(`<rect width="60" height="40" fill="#AA151B"/><rect y="10" width="60" height="20" fill="#F1BF00"/>`),
+  gb: svg(`<rect width="60" height="40" fill="#012169"/><path d="M0,0 L60,40 M60,0 L0,40" stroke="#fff" stroke-width="8"/><path d="M0,0 L60,40 M60,0 L0,40" stroke="#C8102E" stroke-width="3"/><path d="M30,0 v40 M0,20 h60" stroke="#fff" stroke-width="12"/><path d="M30,0 v40 M0,20 h60" stroke="#C8102E" stroke-width="7"/>`),
+  us: svg(Array.from({length: 13}, (_, i) => `<rect y="${i * 40 / 13}" width="60" height="${40 / 13 + .1}" fill="${i % 2 ? '#fff' : '#B22234'}"/>`).join("") + `<rect width="26" height="21.5" fill="#3C3B6E"/>` + Array.from({length: 20}, (_, i) => `<circle cx="${2.5 + (i % 5) * 5.2}" cy="${2.6 + Math.floor(i / 5) * 5.2}" r=".9" fill="#fff"/>`).join("")),
+  tr: svg(`<rect width="60" height="40" fill="#E30A17"/><circle cx="21" cy="20" r="10" fill="#fff"/><circle cx="23.5" cy="20" r="8" fill="#E30A17"/><polygon points="${star(33.5, 20, 4.2, 180)}" fill="#fff"/>`),
+  ja: svg(`<rect width="60" height="40" fill="#fff"/><circle cx="30" cy="20" r="12" fill="#BC002D"/>`),
+  ko: svg(`<rect width="60" height="40" fill="#fff"/><circle cx="30" cy="20" r="10" fill="#0047A0"/><path d="M20,20 a10,10 0 0 1 20,0 a5,5 0 0 1 -10,0 a5,5 0 0 0 -10,0" fill="#CD2E3A"/><g fill="#000"><rect x="6" y="6" width="9" height="1.6" transform="rotate(34 10 8)"/><rect x="6" y="9" width="9" height="1.6" transform="rotate(34 10 8)"/><rect x="45" y="30" width="9" height="1.6" transform="rotate(34 50 32)"/><rect x="45" y="33" width="9" height="1.6" transform="rotate(34 50 32)"/><rect x="45" y="6" width="9" height="1.6" transform="rotate(-34 50 8)"/><rect x="6" y="30" width="9" height="1.6" transform="rotate(-34 10 32)"/></g>`),
+  fr: svg(tri("#002395", "#fff", "#ED2939")),
+  it: svg(tri("#009246", "#fff", "#CE2B37")),
+  de: svg(hor("#000", "#DD0000", "#FFCE00")),
+  nl: svg(hor("#AE1C28", "#fff", "#21468B")),
+  ru: svg(hor("#fff", "#0039A6", "#D52B1E")),
+  pl: svg(`<rect width="60" height="20" fill="#fff"/><rect y="20" width="60" height="20" fill="#DC143C"/>`),
+  ua: svg(`<rect width="60" height="20" fill="#0057B7"/><rect y="20" width="60" height="20" fill="#FFD700"/>`),
+  pt: svg(`<rect width="60" height="40" fill="#FF0000"/><rect width="24" height="40" fill="#006600"/><circle cx="24" cy="20" r="7" fill="#FFCC00"/><circle cx="24" cy="20" r="4.5" fill="#fff" stroke="#FF0000" stroke-width="1.5"/>`),
+  br: svg(`<rect width="60" height="40" fill="#009C3B"/><polygon points="30,5 55,20 30,35 5,20" fill="#FFDF00"/><circle cx="30" cy="20" r="7.5" fill="#002776"/>`),
+  mx: svg(tri("#006847", "#fff", "#CE1126") + `<circle cx="30" cy="20" r="3.5" fill="#8C5A2B"/>`),
+  cn: svg(`<rect width="60" height="40" fill="#EE1C25"/><polygon points="${star(10, 10, 6)}" fill="#FFFF00"/>` + [[20, 4], [24, 8], [24, 14], [20, 18]].map(([x, y]) => `<polygon points="${star(x, y, 2)}" fill="#FFFF00"/>`).join("")),
+  tw: svg(`<rect width="60" height="40" fill="#FE0000"/><rect width="30" height="20" fill="#000095"/><circle cx="15" cy="10" r="5" fill="#fff"/>`),
+  sa: svg(`<rect width="60" height="40" fill="#006C35"/><rect x="14" y="24" width="32" height="2" fill="#fff"/><rect x="18" y="14" width="24" height="3" rx="1.5" fill="#fff"/>`),
+  eg: svg(hor("#CE1126", "#fff", "#000")),
+  se: svg(`<rect width="60" height="40" fill="#006AA7"/><rect x="18" width="7" height="40" fill="#FECC00"/><rect y="16.5" width="60" height="7" fill="#FECC00"/>`),
+  no: svg(`<rect width="60" height="40" fill="#BA0C2F"/><rect x="16" width="10" height="40" fill="#fff"/><rect y="15" width="60" height="10" fill="#fff"/><rect x="18.5" width="5" height="40" fill="#00205B"/><rect y="17.5" width="60" height="5" fill="#00205B"/>`),
+  dk: svg(`<rect width="60" height="40" fill="#C8102E"/><rect x="18" width="6" height="40" fill="#fff"/><rect y="17" width="60" height="6" fill="#fff"/>`),
+  fi: svg(`<rect width="60" height="40" fill="#fff"/><rect x="16" width="9" height="40" fill="#002F6C"/><rect y="15.5" width="60" height="9" fill="#002F6C"/>`),
+  gr: svg(Array.from({length: 9}, (_, i) => `<rect y="${i * 40 / 9}" width="60" height="${40 / 9 + .1}" fill="${i % 2 ? '#fff' : '#0D5EAF'}"/>`).join("") + `<rect width="22.2" height="22.2" fill="#0D5EAF"/><rect x="8.9" width="4.4" height="22.2" fill="#fff"/><rect y="8.9" width="22.2" height="4.4" fill="#fff"/>`),
+  il: svg(`<rect width="60" height="40" fill="#fff"/><rect y="4" width="60" height="5" fill="#0038B8"/><rect y="31" width="60" height="5" fill="#0038B8"/><polygon points="30,13 36,23 24,23" fill="none" stroke="#0038B8" stroke-width="1.4"/><polygon points="30,27 36,17 24,17" fill="none" stroke="#0038B8" stroke-width="1.4"/>`),
+  in: svg(hor("#FF9933", "#fff", "#138808") + `<circle cx="30" cy="20" r="5" fill="none" stroke="#000080" stroke-width="1"/>`),
+  vn: svg(`<rect width="60" height="40" fill="#DA251D"/><polygon points="${star(30, 20, 10)}" fill="#FFFF00"/>`),
+  id: svg(`<rect width="60" height="20" fill="#FF0000"/><rect y="20" width="60" height="20" fill="#fff"/>`),
+  cz: svg(`<rect width="60" height="20" fill="#fff"/><rect y="20" width="60" height="20" fill="#D7141A"/><polygon points="0,0 30,20 0,40" fill="#11457E"/>`),
+  ro: svg(tri("#002B7F", "#FCD116", "#CE1126")),
+  hu: svg(hor("#CE2939", "#fff", "#477050")),
+  ie: svg(tri("#169B62", "#fff", "#FF883E")),
+  wales: svg(`<rect width="60" height="20" fill="#fff"/><rect y="20" width="60" height="20" fill="#00AB39"/><circle cx="30" cy="20" r="8" fill="#D30731"/>`),
+  cat: svg(Array.from({length: 9}, (_, i) => `<rect y="${i * 40 / 9}" width="60" height="${40 / 9 + .1}" fill="${i % 2 ? '#DA121A' : '#FCDD09'}"/>`).join("")),
+  ke: svg(hor("#000", "#BB0000", "#006600") + `<rect y="12.5" width="60" height="1.6" fill="#fff"/><rect y="26" width="60" height="1.6" fill="#fff"/><ellipse cx="30" cy="20" rx="4" ry="9" fill="#BB0000" stroke="#000" stroke-width="1"/>`),
+  ht: svg(`<rect width="60" height="20" fill="#00209F"/><rect y="20" width="60" height="20" fill="#D21034"/><rect x="24" y="14" width="12" height="12" fill="#fff"/>`),
+  la: svg(`<rect width="60" height="40" fill="#9B1B30"/><text x="30" y="25" font-size="10" font-family="Georgia,serif" text-anchor="middle" fill="#F1BF00">SPQR</text>`),
+};
+
+// ---------- Idiomas (principales de Duolingo, sin idiomas inventados) ----------
+const LANGS = [
+  ["es", "Español", [["es", "España"], ["mx", "México"]]],
+  ["en", "Inglés", [["gb", "Reino Unido"], ["us", "Estados Unidos"]]],
+  ["fr", "Francés", [["fr", "Francia"]]],
+  ["de", "Alemán", [["de", "Alemania"]]],
+  ["it", "Italiano", [["it", "Italia"]]],
+  ["pt", "Portugués", [["pt", "Portugal"], ["br", "Brasil"]]],
+  ["tr", "Turco", [["tr", "Turquía"]]],
+  ["ja", "Japonés", [["ja", "Japón"]]],
+  ["ko", "Coreano", [["ko", "Corea del Sur"]]],
+  ["zh", "Chino mandarín", [["cn", "China (simplificado)"], ["tw", "Taiwán (tradicional)"]]],
+  ["ru", "Ruso", [["ru", "Rusia"]]],
+  ["ar", "Árabe", [["sa", "Estándar moderno"], ["eg", "Egipcio"]]],
+  ["nl", "Neerlandés", [["nl", "Países Bajos"]]],
+  ["sv", "Sueco", [["se", "Suecia"]]],
+  ["no", "Noruego", [["no", "Noruega"]]],
+  ["da", "Danés", [["dk", "Dinamarca"]]],
+  ["fi", "Finés", [["fi", "Finlandia"]]],
+  ["pl", "Polaco", [["pl", "Polonia"]]],
+  ["uk", "Ucraniano", [["ua", "Ucrania"]]],
+  ["cs", "Checo", [["cz", "Chequia"]]],
+  ["el", "Griego", [["gr", "Grecia"]]],
+  ["he", "Hebreo", [["il", "Israel"]]],
+  ["hi", "Hindi", [["in", "India"]]],
+  ["vi", "Vietnamita", [["vn", "Vietnam"]]],
+  ["id", "Indonesio", [["id", "Indonesia"]]],
+  ["ro", "Rumano", [["ro", "Rumanía"]]],
+  ["hu", "Húngaro", [["hu", "Hungría"]]],
+  ["sw", "Suajili", [["ke", "Kenia"]]],
+  ["ca", "Catalán", [["cat", "Senyera"]]],
+  ["ga", "Irlandés", [["ie", "Irlanda"]]],
+  ["cy", "Galés", [["wales", "Gales"]]],
+  ["ht", "Criollo haitiano", [["ht", "Haití"]]],
+  ["la", "Latín", [["la", "Roma"]]],
+];
+const L = Object.fromEntries(LANGS.map(l => [l[0], l]));
+
+// ---------- Pantallas ----------
+const screens = [...document.querySelectorAll("section.screen")];
+const steps = document.getElementById("steps");
+function show(i) {
+  screens.forEach((s, j) => s.classList.toggle("on", i === j));
+  [...steps.children].forEach((b, j) => b.classList.toggle("on", i === j));
+  scrollTo(0, 0);
+  if (i === 2) startLog();
+  if (i === 3) renderIce();
+}
+screens.forEach((s, i) => {
+  const b = document.createElement("button");
+  b.textContent = s.dataset.name; b.onclick = () => show(i);
+  steps.appendChild(b);
+});
+steps.children[0].classList.add("on");
+document.addEventListener("click", e => { const g = e.target.closest("[data-goto]"); if (g) show(+g.dataset.goto - 1); });
+document.getElementById("theme").onclick = () => {
+  const h = document.documentElement; h.dataset.theme = h.dataset.theme === "dark" ? "light" : "dark";
+};
+
+// ---------- Biblioteca ----------
+const ACADS = [
+  { src: "es", dst: "tr", name: "Turkish Academy", meta: "B1 → C1 · día 7 · nota media 9,4", chip: ["ok", "aoristo en medio"] },
+  { src: "tr", dst: "es", name: "İspanyolca Akademisi", meta: "A1 → B2 · la de Sena · día 1", chip: ["todo", "empezada"] },
+  { src: "es", dst: "ja", name: "Academia de japonés", meta: "montada · falta elegir nivel", chip: ["wait", "iceberg pendiente"] },
+];
+const lib = document.getElementById("lib");
+function flagOf(code) { return F[L[code][2][0][0]]; }
+ACADS.forEach(a => {
+  const d = document.createElement("div"); d.className = "acad";
+  d.innerHTML = `<div class="flag">${flagOf(a.src)}</div><div class="down">↓</div><div class="flag">${flagOf(a.dst)}</div>
+    <div class="name">${a.name}</div><div class="meta">${L[a.src][1]} → ${L[a.dst][1]}</div><div class="meta">${a.meta}</div>
+    <span class="chip ${a.chip[0]}">${a.chip[1]}</span><div class="path">outputs/${a.src}-${a.dst}</div>`;
+  d.onclick = () => show(a.dst === "ja" ? 3 : 6);
+  lib.appendChild(d);
+});
+const nw = document.createElement("div"); nw.className = "acad new";
+nw.innerHTML = `<div class="plus">+</div><div class="name">Crear nueva academia</div><div class="meta">Claude la monta por ti</div>`;
+nw.onclick = () => show(1); lib.appendChild(nw);
+
+// ---------- Nueva academia ----------
+const src = document.getElementById("src"), dst = document.getElementById("dst");
+const variant = { src: 0, dst: 0 };
+for (const sel of [src, dst]) LANGS.forEach(([c, n]) => sel.add(new Option(n, c)));
+src.value = "es"; dst.value = "ja";
+function renderVar(which) {
+  const sel = which === "src" ? src : dst, box = document.getElementById(which + "Var");
+  const vs = L[sel.value][2];
+  if (variant[which] >= vs.length) variant[which] = 0;
+  box.innerHTML = vs.length < 2 ? "" : vs.map(([f, n], i) => `<button class="${i === variant[which] ? 'on' : ''}" data-i="${i}"><span class="mini">${F[f]}</span>${n}</button>`).join("");
+  box.querySelectorAll("button").forEach(b => b.onclick = () => { variant[which] = +b.dataset.i; renderAll(); });
+}
+function renderAll() {
+  renderVar("src"); renderVar("dst");
+  const s = L[src.value], d = L[dst.value], same = src.value === dst.value;
+  const fs = F[s[2][variant.src][0]], fd = F[d[2][variant.dst][0]];
+  const nonLatin = ["ja", "ko", "zh", "ru", "ar", "el", "he", "hi", "uk"].includes(dst.value);
+  document.getElementById("prev").innerHTML = `
+    <div class="acad" style="cursor:default; width:240px">
+      <div class="flag">${fs}</div><div class="down">↓</div><div class="flag">${fd}</div>
+      <div class="name">${s[1]} → ${d[1]}</div><div class="path">outputs/${src.value}-${dst.value}</div>
+    </div>
+    <div style="font-size:13px; color:var(--muted); text-align:center; max-width:300px">
+      ${same ? '<b style="color:var(--bad)">Elige dos idiomas distintos.</b>' :
+      nonLatin ? `El ${d[1].toLowerCase()} no usa el alfabeto latino: la academia tendrá una sección «Escritura» con recursos externos gratuitos.` :
+      `Mismo alfabeto que el ${s[1].toLowerCase()}: Claude añade lo propio del idioma (pronunciación, letras nuevas).`}
+    </div>`;
+  document.getElementById("go").disabled = same;
+}
+src.onchange = () => { variant.src = 0; renderAll(); };
+dst.onchange = () => { variant.dst = 0; renderAll(); };
+document.getElementById("go").onclick = () => show(2);
+renderAll();
+
+// ---------- Log de montaje ----------
+const LOG = [
+  ["t", "claude -p \"/nuevo-idioma ja es\" --output-format stream-json"],
+  ["m", "cwd: outputs/es-ja"],
+  ["", "Leyendo docs/comandos/nuevo-idioma.md"],
+  ["", "Escribiendo idioma.md (orden SOV, partículas, niveles de cortesía)"],
+  ["", "WebSearch: recursos gratuitos para aprender hiragana y katakana"],
+  ["", "Escribiendo escritura.md · 3 recursos comprobados"],
+  ["", "curriculo.json · A1: です/だ, は/が/を/に, ます presente y pasado"],
+  ["", "curriculo.json · A2: forma て, ている, たい, より…ほうが"],
+  ["m", "curriculo.json · B1: condicionales と/ば/たら/なら, pasiva…"],
+];
+let logT;
+function startLog() {
+  const el = document.getElementById("log"); el.innerHTML = ""; clearInterval(logT);
+  let i = 0;
+  logT = setInterval(() => {
+    if (i >= LOG.length) return clearInterval(logT);
+    const [c, t] = LOG[i++]; const d = document.createElement("div");
+    d.innerHTML = `<span class="${c}">${c === "t" ? "$ " : "› "}${t}</span>`; el.appendChild(d);
+  }, 450);
+}
+
+// ---------- Iceberg ----------
+const ICE = [
+  ["A1", "≈ N5", ["hiragana y katakana", "です / だ", "partículas は が を に", "ます: presente y pasado", "adjetivos い y な", "contadores básicos", "これ・それ・あれ"]],
+  ["A2", "≈ N4", ["forma て", "ている", "たい", "より…ほうが", "〜たことがある", "potencial básico", "〜から / 〜ので"]],
+  ["B1", "≈ N3", ["forma plana en subordinadas", "condicionales と・ば・たら・なら", "pasiva", "〜ようにする", "〜そう / 〜らしい", "teineigo con soltura", "~650 kanji"]],
+  ["B2", "≈ N2", ["causativa", "causativa-pasiva", "sonkeigo y kenjōgo", "〜わけ / 〜はず", "〜ばかり / 〜ところ", "~1000 kanji"]],
+  ["C1", "≈ N1", ["〜ものの / 〜にもかかわらず", "registro escrito y prensa", "onomatopeyas", "2136 kanji jōyō"]],
+  ["C2", "", ["bungo (japonés clásico)", "matices de registro literario", "dialectos (Kansai…)"]],
+];
+const known = new Set(["hiragana y katakana", "です / だ", "partículas は が を に", "ます: presente y pasado", "adjetivos い y な", "これ・それ・あれ", "forma て", "ている", "たい", "〜から / 〜ので", "forma plana en subordinadas", "pasiva"]);
+let comfort = 2;
+const ice = document.getElementById("ice");
+const widths = [56, 66, 75, 83, 90, 96];
+const colors = ["--ice-1", "--ice-2", "--ice-3", "--ice-4", "--ice-5", "--ice-6"];
+function renderIce() {
+  ice.querySelectorAll(".band").forEach(b => b.remove());
+  ICE.forEach(([lv, eq, items], i) => {
+    const b = document.createElement("div");
+    b.className = "band" + (i === comfort ? " comfort" : "");
+    const top = i === 0 ? widths[0] - 16 : widths[i - 1];
+    b.style.width = widths[i] + "%";
+    b.style.background = `var(${colors[i]})`;
+    const insetP = (widths[i] - top) / 2, inset = insetP / widths[i] * 100;
+    b.style.clipPath = `polygon(${inset}% 0, ${100 - inset}% 0, 100% 100%, 0 100%)`;
+    b.style.paddingLeft = b.style.paddingRight = `calc(${insetP}% + 10px)`;
+    if (i === 0) b.style.marginTop = "6px";
+    if (i === 1) b.style.marginTop = "18px";
+    const n = items.filter(x => known.has(x)).length;
+    b.innerHTML = `<div class="lv"><b>${lv}</b><span>${eq ? eq + " · " : ""}${n}/${items.length} marcados</span>${i === comfort ? '<span class="here">aquí me siento cómodo</span>' : ''}</div>
+      <div class="items">${items.map(x => `<span class="it ${known.has(x) ? 'k' : ''}">${x}</span>`).join("")}</div>`;
+    b.onclick = e => {
+      const it = e.target.closest(".it");
+      if (it) { known.has(it.textContent.replace(/^✓ /, "")) ? known.delete(it.textContent) : known.add(it.textContent); }
+      else comfort = i;
+      renderIce();
+    };
+    ice.appendChild(b);
+  });
+  const a1 = ice.querySelector(".band"), wl = ice.querySelector(".waterline");
+  wl.style.top = (a1.offsetTop + a1.offsetHeight + 8) + "px";
+  ice.style.background = `linear-gradient(var(--sky) 0 ${wl.style.top}, var(--sea) ${wl.style.top} 40%, var(--sea-deep) 100%)`;
+  document.getElementById("meters").innerHTML = ICE.map(([lv, , items]) => {
+    const p = Math.round(items.filter(x => known.has(x)).length / items.length * 100);
+    return `<div class="meter"><b>${lv}</b><div class="bar"><i style="width:${p}%"></i></div><span>${p}%</span></div>`;
+  }).join("");
+  document.getElementById("comfortTxt").textContent = ICE[comfort][0];
+  document.getElementById("yourLv").textContent = ICE[comfort][0];
+}
+renderIce();
+
+// ---------- Test ----------
+document.getElementById("prog").innerHTML = Array.from({length: 20}, (_, i) => `<i class="${i < 6 ? 'd' : i === 6 ? 'c' : ''}"></i>`).join("");
+document.querySelectorAll("#opts button").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#opts button").forEach(x => x.classList.remove("sel")); b.classList.add("sel");
+});
+document.querySelectorAll(".choice").forEach(c => c.onclick = () => {
+  document.querySelectorAll(".choice").forEach(x => x.classList.toggle("on", x === c));
+});
+</script>
+</body>
+</html>

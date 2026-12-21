@@ -493,11 +493,18 @@ mod tests {
     }
 
     #[test]
-    fn el_turco_del_repo_va_a_es_tr() {
-        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
-        let c = repo::leer_curso(&raiz);
+    fn el_turco_va_a_es_tr() {
+        // curso.json de antes (objetivo-origen: tr-es) → academia es-tr.
+        let c = json!({ "id": "tr-es", "objetivo": { "codigo": "tr" }, "origen": { "codigo": "es" } });
         assert_eq!(id_de(&c), "es-tr");
-        assert!(cursos_del_repo(&raiz).contains(&raiz));
+        let base = tmp("raiz");
+        fs::create_dir_all(base.join("dias")).unwrap();
+        fs::create_dir_all(base.join("cursos/es-tr")).unwrap();
+        fs::write(base.join("curso.json"), c.to_string()).unwrap();
+        fs::write(base.join("cursos/es-tr/curso.json"), "{}").unwrap();
+        assert_eq!(cursos_del_repo(&base), vec![base.clone(), base.join("cursos/es-tr")]);
+        // Sin cursos en el repositorio (ya migrados), no hay nada que traer.
+        assert!(cursos_del_repo(&tmp("vacio")).is_empty());
     }
 
     #[test]
@@ -530,15 +537,15 @@ mod tests {
     }
 
     #[test]
-    fn importa_el_turco_de_verdad_y_su_sqlite() {
-        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap();
+    fn importa_el_turco_de_prueba_y_su_sqlite() {
+        let raiz = Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/academia");
         let base = tmp("turco");
         let out = base.join("outputs");
         let r = importar_curso(&raiz, &out).unwrap();
         assert_eq!(r["id"], "es-tr");
         let d = out.join("es-tr");
         let l = listar(&out);
-        assert!(l[0]["dias"].as_u64().unwrap() >= 7, "{}", l[0]["dias"]);
+        assert_eq!(l[0]["dias"], 3, "{}", l[0]["dias"]);
         assert!(repo::leer_correccion(&d, 1, None).is_some());
         assert!(d.join("programa/estado.json").is_file());
         // El SQLite de antes, en la carpeta de datos de su identificador.

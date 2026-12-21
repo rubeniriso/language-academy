@@ -56,6 +56,9 @@ async function getText(rel: string): Promise<string> {
   return r.text();
 }
 
+/** academia.json, o curso.json en las carpetas de antes. */
+const cursoNavegador = (): Promise<Curso> => getJSON<Curso>("academia.json").catch(() => getJSON<Curso>("curso.json"));
+
 const nn = (n: number) => String(n).padStart(2, "0");
 
 /** `dias/05` o `dias/05-2`. El 3.2 no se lista; el 5.2 sí. */
@@ -134,7 +137,7 @@ export const api = {
   repo: (): Promise<string | null> => (enTauri ? invoke("get_repo") : Promise.resolve("(navegador)")),
 
   /** academia.json de la academia abierta. */
-  curso: (): Promise<Curso> => (enTauri ? invoke("get_curso") : getJSON<Curso>("curso.json")),
+  curso: (): Promise<Curso> => (enTauri ? invoke("get_curso") : cursoNavegador()),
 
   /** Abre un enlace en el navegador del sistema (en la app de escritorio, un <a> no sale fuera). */
   async abrirEnlace(url: string): Promise<void> {
@@ -148,7 +151,7 @@ export const api = {
   async biblioteca(): Promise<Biblioteca> {
     if (enTauri) return invoke("biblioteca");
     // En el navegador solo está el curso que sirve Vite, siempre abierto.
-    const c = await getJSON<Curso>("curso.json");
+    const c = await cursoNavegador();
     const id = `${c.origen.codigo}-${c.objetivo.codigo}`;
     return { outputs: null, academias: [{ ...c, id, ruta: "(navegador)", dias: 0, estado: "lista" }], abierta: id, ultima: id, por_importar: [] };
   },

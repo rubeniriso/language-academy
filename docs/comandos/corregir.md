@@ -1,5 +1,7 @@
 # /corregir
 
+Se trabaja en la carpeta de la academia (`outputs/<origen>-<objetivo>/`, solo en el equipo del alumno): todas las rutas de abajo son relativas a ella.
+
 Corrige un respuestas-dia-NN.json exportado por la app y devuelve correccion-dia-NN.json con nota. Vale para cualquier agente: Claude Code (`.claude/commands/corregir.md`) y Cursor con cualquier modelo (`.cursor/commands/corregir.md`) solo remiten aquí. Las reglas de fondo están en AGENTS.md.
 
 Corrige las respuestas que te dan (el JSON pegado o la ruta de un `respuestas-dia-NN.json`).

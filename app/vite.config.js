@@ -7,9 +7,13 @@ import fs from "node:fs";
 import path from "node:path";
 
 const host = process.env.TAURI_DEV_HOST;
-// La carpeta que se sirve en el navegador: LANGUAGE_ACADEMY_CURSO (p. ej. ../outputs/es-tr) o la raíz del repo (turco).
-const REPO = path.resolve(process.cwd(), process.env.LANGUAGE_ACADEMY_CURSO ?? "..");
-const PERMITIDO = /^(?:(dias|analitica|programa|gramatica|dia-\d+(?:-\d+)?|output)\/[\p{L}\p{N}_\-./ ]+|curso\.json|curriculo\.json)$/u;
+// La academia que se sirve en el navegador: LANGUAGE_ACADEMY_CURSO, o ../outputs/es-tr si existe,
+// o la academia de prueba de los tests de Rust.
+const TURCO = path.resolve(process.cwd(), "../outputs/es-tr");
+const REPO = process.env.LANGUAGE_ACADEMY_CURSO
+  ? path.resolve(process.cwd(), process.env.LANGUAGE_ACADEMY_CURSO)
+  : fs.existsSync(TURCO) ? TURCO : path.resolve(process.cwd(), "src-tauri/fixtures/academia");
+const PERMITIDO = /^(?:(dias|analitica|programa|gramatica|dia-\d+(?:-\d+)?|output)\/[\p{L}\p{N}_\-./ ]+|curso\.json|academia\.json|curriculo\.json)$/u;
 
 /** Solo en `vite dev` fuera de Tauri: sirve el contenido del repo en /repo/ para probar en el navegador. */
 /** @returns {import("vite").Plugin} */

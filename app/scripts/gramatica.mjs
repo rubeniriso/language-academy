@@ -1,5 +1,6 @@
 // Comprueba que los temas de gramática se ven bien en la app.
-// Renderiza cada gramatica/*.md (raíz y cursos/*/gramatica) con el mismo `marked`
+// Renderiza cada gramatica/*.md (las academias de outputs/*, que solo están en tu equipo,
+// y la academia de prueba de la app) con el mismo `marked`
 // que usa Markdown.svelte y falla si quedan * o _ sueltos en el texto:
 // es una negrita o cursiva que no se ha cerrado y saldría tal cual.
 //
@@ -14,10 +15,10 @@ import { fileURLToPath } from "node:url";
 import { marked } from "marked";
 
 const raiz = fileURLToPath(new URL("../../", import.meta.url));
-const carpetas = [join(raiz, "gramatica")];
-const cursos = join(raiz, "cursos");
-if (existsSync(cursos)) {
-  for (const c of readdirSync(cursos)) carpetas.push(join(cursos, c, "gramatica"));
+const carpetas = [join(raiz, "app/src-tauri/fixtures/academia/gramatica")];
+for (const base of ["outputs", "cursos"]) {
+  const d = join(raiz, base);
+  if (existsSync(d)) for (const c of readdirSync(d)) carpetas.push(join(d, c, "gramatica"));
 }
 
 const sinFrontmatter = (s) => s.replace(/^---\n[\s\S]*?\n---\n/, "");

@@ -6,24 +6,16 @@ on:
   pull_request:
 
 jobs:
-  contenido:
+  scripts:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.13"
-      - run: pip install jsonschema
-      - name: Comprueba curso.json y curriculo.json de cada curso
-        run: |
-          python3 programa/crear_curso.py comprobar
-          for c in cursos/*/; do
-            if [ -f "${c}curso.json" ]; then python3 programa/crear_curso.py comprobar "$c" || exit 1; fi
-          done
-      - name: Regenera dias/01/dia.json y comprueba que no cambia
-        run: |
-          python3 programa/convertir_dia.py 1
-          git diff --exit-code dias/
+      # El contenido de los cursos ya no está en el repositorio (vive en outputs/, en cada equipo):
+      # aquí solo se comprueba que los scripts siguen compilando.
+      - run: python3 -m py_compile programa/*.py
 
   app:
     runs-on: ubuntu-24.04

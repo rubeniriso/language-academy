@@ -343,8 +343,9 @@ pub fn leer_gramatica(repo: &Path, id: &str) -> Result<Value, String> {
 mod tests {
     use super::*;
 
+    /// Academia de prueba (fixtures/academia): trozos del turco, sin depender de outputs/.
     fn repo() -> PathBuf {
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("../..").canonicalize().unwrap()
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("fixtures/academia")
     }
 
     #[test]
@@ -393,7 +394,7 @@ mod tests {
         let p = leer_progreso(&repo()).unwrap();
         let puntos = p["progreso"]["puntos"].as_object().unwrap();
         let temas = d["temas"].as_array().unwrap();
-        assert_eq!(temas.len(), 18);
+        assert_eq!(temas.len(), 2);
         // El foco cambia con cada corrección: basta con que sea un punto del progreso.
         assert!(puntos.contains_key(p["estado"]["foco_drill"].as_str().unwrap()));
         let mut abiertos = 0;
@@ -427,7 +428,7 @@ mod tests {
         let g = listar_gramatica(&repo()).unwrap();
         let cats: Vec<&str> = g["categorias"].as_array().unwrap().iter().map(|c| c["id"].as_str().unwrap()).collect();
         let temas = g["temas"].as_array().unwrap();
-        assert!(temas.len() > 10);
+        assert_eq!(temas.len(), 2);
         assert!(temas.iter().all(|t| cats.contains(&t["categoria"].as_str().unwrap())), "tema con categoría desconocida");
         let t = leer_gramatica(&repo(), "caso-locativo").unwrap();
         assert_eq!(t["tema"]["categoria"], "casos");
@@ -452,9 +453,9 @@ mod tests {
     }
 
     #[test]
-    fn el_curso_de_la_raiz_es_turco() {
+    fn la_academia_de_prueba_es_turco() {
         let c = leer_curso(&repo());
-        assert_eq!(c["id"], "tr-es");
+        assert_eq!(c["id"], "es-tr");
         assert_eq!(c["objetivo"]["codigo"], "tr");
     }
 

@@ -2,7 +2,7 @@
 
 La app abre una **biblioteca de academias**. Cada academia es una carpeta `outputs/<origen>-<objetivo>/`: primero el idioma que habla el alumno y después el que aprende. `outputs/es-tr` es turco para quien habla español; `outputs/tr-es`, español para quien habla turco.
 
-`outputs/` está en `.gitignore`: el contenido y el progreso son de cada usuario. Ojo: es el orden contrario al de `cursos/<objetivo>-<origen>/`, donde `cursos/es-tr` era el español de Sena.
+`outputs/` está en `.gitignore`: el contenido y el progreso son de cada usuario y no están en GitHub. Los días se corrigen y se escriben en ese equipo, con Claude Code o Cursor (`/corregir`, `/nuevo-dia`). Ojo: es el orden contrario al de los antiguos `cursos/<objetivo>-<origen>/`, donde `cursos/es-tr` era el español de Sena.
 
 ## Qué hay en una academia
 
@@ -42,7 +42,7 @@ Sin Claude Code, «Copiar instrucciones» da el mismo texto para pegarlo en Curs
 
 ## Cursos de antes
 
-El turco de la raíz y `cursos/*` siguen en el repositorio. La biblioteca ofrece **traerlos**: los copia a `outputs/<origen>-<objetivo>/` (el repositorio no cambia) y escribe `academia.json` con `importada_de`. Se puede repetir («Traer los días nuevos del repositorio»): pisa el contenido, pero no `academia.db` ni las dominadas.
+Hasta diciembre de 2026, el turco vivía en la raíz del repositorio y los otros cursos en `cursos/`. Ya no están: se quitaron después de pasarlos a `outputs/`. Siguen en el historial de git (el último commit que los tiene es el de la fusión de la PR 56). Si tienes un clon antiguo, o recuperas esa versión, la biblioteca ofrece **traerlos**: los copia a `outputs/<origen>-<objetivo>/` y escribe `academia.json` con `importada_de`. Se puede repetir: pisa el contenido, pero no `academia.db` ni las dominadas.
 
 El SQLite de antes estaba en la carpeta de datos de cada identificador (`~/.local/share/com.rubeniriso.turkishacademy/academy.db` en Fedora). Al abrir una academia sin `academia.db`, la app lo copia con `VACUUM INTO` (incluye lo que quede en el WAL). El original no se toca.
 

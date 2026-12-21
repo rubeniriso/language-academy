@@ -12,27 +12,27 @@ El proyecto se llama Language Academy. El repositorio de GitHub sigue siendo `ru
 
 ## Cursos e idiomas
 
-Todo lo que sigue está escrito para el curso de turco desde español, que vive en la raíz. Cada curso tiene su `curso.json` (idioma objetivo, idioma de origen, nivel de partida y meta) y su `curriculo.json`. Los cursos de otros idiomas están en `cursos/<objetivo>-<origen>/`, con la misma estructura, y siguen estas mismas reglas cambiando:
+Todo lo que sigue está escrito para el curso de turco desde español. Ya no está en el repositorio: es la academia `outputs/es-tr/` del equipo de Rubén ([docs/academias.md](docs/academias.md)). `outputs/` está en `.gitignore`, así que los días se escriben y se corrigen en su equipo, con Claude Code o Cursor, no desde una sesión en la nube ni por PR. Las rutas de este archivo (`analitica/`, `dias/`, `dia-NN/`, `gramatica/`, `programa/estado.json`…) son relativas a la carpeta de la academia.
+
+Cada academia tiene su `academia.json` (idioma objetivo, idioma de origen y sus variantes, nivel de partida y meta) y su `curriculo.json`. Las de otros idiomas están en `outputs/<origen>-<objetivo>/`, con la misma estructura, y siguen estas mismas reglas cambiando:
 
 - «turco» por el idioma objetivo y «español» por el de origen: la explicación, la introducción, las traducciones y el listado van en el idioma de origen.
 - «Normas de turco» por la sección 4 de su `idioma.md`.
 - Los tipos de error, los tipos de día y las temáticas por los de su `curriculo.json`.
 - El orden de los focos por el de su `curriculo.json` y su `programa/estado.json`.
-- El orden alfabético por el `alfabeto` de su `curso.json`.
+- El orden alfabético por el `alfabeto` de su `academia.json`.
 
-Un idioma nuevo se prepara siempre con [docs/nuevo-idioma.md](docs/nuevo-idioma.md) (`/nuevo-idioma`). Al trabajar en un curso, las rutas de este archivo (`analitica/`, `dia-NN/`, `programa/`…) son relativas a la carpeta del curso.
-
-La app ahora abre una biblioteca de academias en `outputs/<origen>-<objetivo>/` ([docs/academias.md](docs/academias.md)): primero el idioma del alumno, después el que aprende (`outputs/es-tr` es este curso de turco). Es el orden contrario al de `cursos/`. `outputs/` no está en el repositorio. Una academia nueva la monta Claude desde la app con [docs/comandos/nueva-academia.md](docs/comandos/nueva-academia.md). Al trabajar en una academia de `outputs/`, las rutas son relativas a su carpeta y valen estas mismas reglas, con su `academia.json` en lugar de `curso.json`.
+El nombre de la carpeta es primero el idioma del alumno y después el que aprende: `outputs/es-tr` es turco para un hispanohablante y `outputs/tr-es`, español para Sena. Una academia nueva la monta Claude desde la app con [docs/comandos/nueva-academia.md](docs/comandos/nueva-academia.md). Una academia antigua puede tener `curso.json` en lugar de `academia.json`: vale igual.
 
 ## Comandos
 
-Los mismos tres comandos en Claude Code (`.claude/commands/`) y en Cursor con cualquier modelo (`.cursor/commands/`). Los dos remiten a los pasos de [docs/comandos/](docs/comandos/), que son los que mandan. Un agente sin comandos puede leer esos archivos directamente.
+Se ejecutan en la carpeta de la academia (`outputs/<origen>-<objetivo>/`), o desde la raíz del repositorio diciendo qué academia. Los mismos tres comandos en Claude Code (`.claude/commands/`) y en Cursor con cualquier modelo (`.cursor/commands/`). Los dos remiten a los pasos de [docs/comandos/](docs/comandos/), que son los que mandan. Un agente sin comandos puede leer esos archivos directamente.
 
 - `/corregir`: corrige un `respuestas-dia-NN.json` ([docs/comandos/corregir.md](docs/comandos/corregir.md)).
 - `/nuevo-dia`: escribe el día siguiente ([docs/comandos/nuevo-dia.md](docs/comandos/nuevo-dia.md)).
-- `/nuevo-idioma <objetivo> <origen> <nivel>`: prepara un curso nuevo ([docs/comandos/nuevo-idioma.md](docs/comandos/nuevo-idioma.md)). El primer código es el idioma que se aprende; el segundo, el del alumno (`es tr A1` es español para un turco).
+- `/nuevo-idioma <objetivo> <origen> <nivel>`: prepara un curso nuevo ([docs/comandos/nuevo-idioma.md](docs/comandos/nuevo-idioma.md)). Para una academia de la biblioteca es mejor «Crear nueva academia» en la app. El primer código es el idioma que se aprende; el segundo, el del alumno (`es tr A1` es español para un turco).
 
-En `cursos/es-tr` las historias son de una pareja. Rubén es español y Sena es turca. Viven juntos y hacen cosas de pareja: la casa, la playa, la montaña, un restaurante, cocinar, un plan. Cada historia es una escena con sentido interno. El diálogo va un turno por párrafo, con el nombre de quien habla. No se publica una frase solo porque la gramática cuadre.
+En `outputs/tr-es` (español para Sena) las historias son de una pareja. Rubén es español y Sena es turca. Viven juntos y hacen cosas de pareja: la casa, la playa, la montaña, un restaurante, cocinar, un plan. Cada historia es una escena con sentido interno. El diálogo va un turno por párrafo, con el nombre de quien habla. No se publica una frase solo porque la gramática cuadre.
 
 No crees generadores ni correctores nuevos en Python. La historia, la hoja y la corrección se escriben directamente en el repo. Los `.py` que ya existen se quedan y se pueden usar (`programa/crear_curso.py`, `programa/convertir_dia.py`); no se borra ninguno.
 
@@ -50,10 +50,10 @@ El aoristo está en difícil. El extra 5.2 ya usa [Açım ve Karar Vermek Çok Z
 
 Antes de escribir el día N, leer en este orden:
 
-1. [analitica/progreso.json](analitica/progreso.json)
-2. [analitica/fallos.json](analitica/fallos.json)
+1. `analitica/progreso.json`
+2. `analitica/fallos.json`
 3. La salida del día anterior: `output/dia-01/`, y luego `output/dia-02/`, etc.
-4. [programa/casillas-b1.html](programa/casillas-b1.html)
+4. `programa/casillas-b1.html`
 
 ## Niveles
 
@@ -69,7 +69,7 @@ Niveles, en este orden: desconocido, difícil, medio, fácil, dominado.
 
 ## Qué significa una casilla
 
-La lista de partida está en [programa/casillas-b1.html](programa/casillas-b1.html). Una casilla marcada significa que Rubén lo reconoce. No significa que lo domine. El nivel que manda, a partir de ahí, es el de `progreso.json`.
+La lista de partida está en `programa/casillas-b1.html`. Una casilla marcada significa que Rubén lo reconoce. No significa que lo domine. El nivel que manda, a partir de ahí, es el de `progreso.json`.
 
 ## El día
 
@@ -85,7 +85,7 @@ La hoja del día queda también en `output/dia-NN/`: historia, `practica.pdf` y 
 
 ## El día siguiente
 
-No se escribe el día siguiente hasta corregir la hoja. Con 4 fallos o menos y el cierre «estoy a gusto», el foco pasa al siguiente punto que no esté en dominado. Si no, el foco se queda y el drill repite el tipo de error más frecuente. La lista de focos está en [programa/estado.json](programa/estado.json). El nivel de cada punto está en `analitica/progreso.json`.
+No se escribe el día siguiente hasta corregir la hoja. Con 4 fallos o menos y el cierre «estoy a gusto», el foco pasa al siguiente punto que no esté en dominado. Si no, el foco se queda y el drill repite el tipo de error más frecuente. La lista de focos está en `programa/estado.json`. El nivel de cada punto está en `analitica/progreso.json`.
 
 La meta es unas 1000 frases de historia. Los ejercicios no cuentan. Cada día nuevo suma las frases de su historia a `frases_escritas` y se detiene al llegar a 1000.
 
@@ -107,7 +107,7 @@ Tipos, en rotación: diálogo entre dos, rutina de un personaje, relato de algo 
 
 Temáticas, en orden: casa y mañana, comer y quedar, fin de semana, ciudad y transporte, compras, familia y visitas, un día de trabajo, condicionales, viaje corto.
 
-Los libros ya hechos en la raíz se quedan. No entran en las 1000 frases.
+Los libros ya hechos en la academia se quedan. No entran en las 1000 frases.
 
 ## Reglas de los ejercicios
 
@@ -117,7 +117,7 @@ Los libros ya hechos en la raíz se quedan. No entran en las 1000 frases.
 
 ## Guía de gramática antes de los ejercicios
 
-Cada día lleva una guía que se lee entre la historia y los ejercicios. Va en `dia-NN/meta.json`, campo `guia`, como lista de temas de [gramatica/](gramatica/) (el nombre del archivo sin `.md`). `programa/convertir_dia.py` la copia a `dias/NN/dia.json` y falla si un tema no existe.
+Cada día lleva una guía que se lee entre la historia y los ejercicios. Va en `dia-NN/meta.json`, campo `guia`, como lista de temas de `gramatica/` (el nombre del archivo sin `.md`). `programa/convertir_dia.py` la copia a `dias/NN/dia.json` y falla si un tema no existe.
 
 - Incluye cada sufijo que aparece en el drill. Si el foco es armonía y sufijos, la guía lleva armonía vocálica, consonantes y cada caso que se practica (locativo, ablativo, dativo, acusativo…).
 - La gramática vive en `gramatica/`, un archivo por tema, con `titulo`, `categoria`, `orden`, `foco` (el nombre del punto en `progreso.json`), `nivel` y `estado` (`completo` o `resumen`). Las categorías están en `gramatica/categorias.json`. La app las enseña en la sección Gramática.

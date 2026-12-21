@@ -1,6 +1,6 @@
 # Cómo se prepara un idioma nuevo
 
-El mismo procedimiento para cualquier par de idiomas. El turco desde el español (la raíz del repositorio) es el ejemplo hecho: cada paso dice qué archivo del turco le corresponde.
+El mismo procedimiento para cualquier par de idiomas. El turco desde el español (`outputs/es-tr`, antes en la raíz del repositorio) es el ejemplo hecho: cada paso dice qué archivo del turco le corresponde.
 
 Vocabulario: **objetivo** es el idioma que se aprende; **origen**, el que habla el alumno. Las explicaciones, traducciones y glosas van en el de origen.
 
@@ -30,7 +30,7 @@ Si el alfabeto no es una lista corta de letras (chino, japonés), se deja `alfab
 
 ## 2. Currículo A1–C2 → `curriculo.json`
 
-Lista de puntos de gramática, de A1 a C2, en el orden en que se enseñan. Esquema: [curriculo.schema.json](curriculo.schema.json). Ejemplo: `curriculo.json` de la raíz (turco).
+Lista de puntos de gramática, de A1 a C2, en el orden en que se enseñan. Esquema: [curriculo.schema.json](curriculo.schema.json). Ejemplo: `curriculo.json` de `outputs/es-tr` (turco).
 
 - Un punto por tema de gramática, con `id` (el archivo de `gramatica/`), `foco` (el nombre corto que se usa en `progreso.json`), `titulo`, `categoria` y `nivel`.
 - El nivel de cada punto sale del programa oficial del idioma alineado con el MCER (Goethe/Profile Deutsch, Plan curricular del Cervantes, CIEP/DELF, JLPT para japonés como aproximación, programa Maarif para turco…). Si no hay programa oficial, cruzar dos manuales de referencia y marcarlo como inferido en `idioma.md`.

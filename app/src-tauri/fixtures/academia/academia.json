@@ -1,0 +1,41 @@
+{
+  "formato": "language-academy/academia@1",
+  "id": "es-tr",
+  "nombre": "Turkish Academy",
+  "siglas": "TA",
+  "descripcion": "Historias y ejercicios de turco B1 → C1",
+  "objetivo": {
+    "codigo": "tr",
+    "nombre": "turco",
+    "endonimo": "Türkçe",
+    "escritura": "latina",
+    "alfabeto": "abcçdefgğhıijklmnoöprsştuüvyz",
+    "minusculas": {
+      "I": "ı",
+      "İ": "i"
+    },
+    "equivalentes": {
+      "â": "a",
+      "î": "i",
+      "û": "u",
+      "’": "'"
+    }
+  },
+  "origen": {
+    "codigo": "es",
+    "nombre": "español"
+  },
+  "nivel": {
+    "inicio": "B1",
+    "meta": "C1"
+  },
+  "app": {
+    "identificador": "com.rubeniriso.turkishacademy",
+    "binario": "turkish-academy"
+  },
+  "banderas": {
+    "origen": "es",
+    "objetivo": "tr"
+  },
+  "estado": "lista"
+}

@@ -207,6 +207,9 @@ export interface EstadoMontaje {
   problemas: string[];
 }
 
+/** Alias de `claude --model` (MODELOS en claude.rs). */
+export type ModeloClaude = "opus" | "sonnet" | "haiku" | "fable";
+
 /** Corrección o día nuevo pedido a Claude desde la app (estado_pedir_dia en lib.rs). */
 export interface EstadoPedirDia {
   dia: number;
@@ -215,7 +218,12 @@ export interface EstadoPedirDia {
   siguiente: boolean;
   corriendo: boolean;
   lineas: string[];
-  fin: EstadoMontaje["fin"];
+  fin: (NonNullable<EstadoMontaje["fin"]> & { cancelado: boolean }) | null;
+  /** Corrige y después escribe, en dos lanzamientos de Claude. */
+  fase: "corregir" | "escribir";
+  /** El elegido para la historia. */
+  modelo: ModeloClaude | null;
+  /** Ya hay corrección nueva, aunque siga escribiendo el día siguiente. */
   corregido: boolean;
   nuevo: { dia: number; extra: number | null } | null;
 }

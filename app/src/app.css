@@ -6,23 +6,26 @@
 @import "@fontsource/literata/400-italic.css";
 @import "@fontsource/literata/600.css";
 
-/* Paleta de mockups/index.html. Claro y oscuro con sus propios tonos. */
+/* Paleta «Azafrán y cielo», en claro y oscuro. La misma que ruben.iriso.dev/language-academy.
+   El verde y el rojo son solo para acierto y fallo. --mark es el subrayador. */
 :root {
-  --bg: #f6f4ef; --surface: #ffffff; --surface-2: #f0ede6; --ink: #1d2125; --ink-2: #4a5057; --muted: #6f747b;
-  --line: #e3dfd6; --accent: #2f6b5a; --accent-ink: #ffffff; --accent-soft: #e3efe9;
-  --ok: #2e7d4f; --ok-soft: #e4f3ea; --bad: #b4432d; --bad-soft: #f9e6e1; --warn: #8a5e0f;
-  --dots: #2f6b5a; --tip-bg: #1d2125; --tip-ink: #f6f4ef;
-  --l0: #e6ebe8; --l1: #c4d8cf; --l2: #8fbcab; --l3: #4f9580; --l4: #2f6b5a;
+  --bg: #fcfcfa; --surface: #ffffff; --surface-2: #f2f1ec; --ink: #171a2b; --ink-2: #43465a; --muted: #66687a;
+  --line: #e1dfd8; --accent: #1f2440; --accent-ink: #ffffff; --accent-soft: #fff0c9;
+  --mark: #bcd6ff; --mark-ink: #171a2b;
+  --ok: #28744a; --ok-soft: #e2f3e8; --bad: #b23a2a; --bad-soft: #f9e5e1; --warn: #835a0c;
+  --dots: #1f2440; --tip-bg: #171a2b; --tip-ink: #fcfcfa;
+  --l0: #ebeae6; --l1: #fbe1a1; --l2: #f5c04a; --l3: #b97f10; --l4: #6b4600;
   --shadow: 0 1px 2px rgba(0,0,0,.04), 0 4px 16px rgba(0,0,0,.04);
   --ui: "Inter", system-ui, sans-serif; --read: "Literata", Georgia, serif;
   color-scheme: light;
 }
 [data-theme="dark"] {
-  --bg: #131518; --surface: #1b1e22; --surface-2: #22262b; --ink: #e7e4dd; --ink-2: #c3c0b8; --muted: #8c9198;
-  --line: #2d3137; --accent: #7cc2a9; --accent-ink: #10231c; --accent-soft: #1f3129;
+  --bg: #12141d; --surface: #1a1d29; --surface-2: #232735; --ink: #edebe3; --ink-2: #c8c6bf; --muted: #9294a0;
+  --line: #313546; --accent: #ffc95a; --accent-ink: #231900; --accent-soft: #3a301a;
+  --mark: #9dc0f5; --mark-ink: #171a2b;
   --ok: #73c491; --ok-soft: #1c2e23; --bad: #ec8d76; --bad-soft: #35211c; --warn: #e3b25c;
-  --dots: #7cc2a9; --tip-bg: #e7e4dd; --tip-ink: #131518;
-  --l0: #2a2f34; --l1: #2b4a3f; --l2: #3c6d5c; --l3: #5a9b84; --l4: #8fd1b8;
+  --dots: #ffc95a; --tip-bg: #edebe3; --tip-ink: #12141d;
+  --l0: #2b2f3d; --l1: #4e4122; --l2: #7f6625; --l3: #bd932f; --l4: #ffc95a;
   --shadow: 0 1px 2px rgba(0,0,0,.3);
   color-scheme: dark;
 }

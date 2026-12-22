@@ -125,7 +125,7 @@
   .botones { display: flex; gap: 10px; margin-top: 10px; flex-wrap: wrap; }
   .log { font-family: ui-monospace, monospace; font-size: 12px; background: #15181b; color: #c9d1c7; border-radius: 10px; padding: 12px; max-height: 260px; overflow-y: auto; line-height: 1.6; margin-top: 6px; }
   .log .err { color: #ec8d76; }
-  .log .vivo { color: #7cc2a9; }
+  .log .vivo { color: #ffc95a; }
   .fin { margin-top: 14px; font-size: 14px; padding: 12px 14px; border-radius: 10px; background: var(--accent-soft); }
   .fin.mal { background: var(--surface-2); }
   .fin a { color: var(--accent); font-weight: 600; margin-left: 4px; }

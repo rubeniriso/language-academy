@@ -132,9 +132,37 @@ pub struct Montaje {
     pub lineas: Vec<String>,
     pub fin: Option<Value>,
     pub hijo: Option<Child>,
+    /// Hay trabajo en marcha. Entre un paso y el siguiente no hay `hijo`, pero sigue vivo.
+    pub vivo: bool,
+    /// Qué paso va, contando desde 0.
+    pub paso: usize,
+    pub cancelado: bool,
 }
 
 pub type Compartido = Arc<Mutex<Montaje>>;
+
+/// Lo que se le pide a Claude en un lanzamiento.
+#[derive(Default)]
+pub struct Paso {
+    pub prompt: String,
+    /// Alias de `--model`. Sin él, el que use el Claude Code del alumno.
+    pub modelo: Option<String>,
+    /// Se comprueba justo antes de lanzarlo. Si falla, el trabajo acaba ahí con ese mensaje.
+    pub antes: Option<Box<dyn Fn() -> Result<(), String> + Send>>,
+}
+
+/// Modelos que se pueden elegir para la historia. Son alias de Claude Code: cada uno apunta
+/// siempre a la última versión, así que no hay que tocar la app cuando sale otra.
+pub const MODELOS: [&str; 4] = ["opus", "sonnet", "haiku", "fable"];
+
+/// `None` o vacío deja el de Claude Code; cualquier otra cosa tiene que estar en la lista.
+pub fn modelo(m: Option<&str>) -> Result<Option<String>, String> {
+    match m.map(str::trim).filter(|m| !m.is_empty()) {
+        None => Ok(None),
+        Some(m) if MODELOS.contains(&m) => Ok(Some(m.into())),
+        Some(m) => Err(format!("No conozco el modelo «{m}».")),
+    }
+}
 
 /// Resume un evento de `--output-format stream-json` en una línea legible.
 pub fn resumir(ev: &Value) -> Vec<String> {
@@ -175,57 +203,107 @@ pub fn resumir(ev: &Value) -> Vec<String> {
     v
 }
 
+fn arrancar(bin: &Path, dir: &Path, paso: &Paso, sistema: &str) -> Result<Child, String> {
+    let mut c = Command::new(bin);
+    c.current_dir(dir)
+        .args(["-p", &paso.prompt, "--output-format", "stream-json", "--verbose", "--allowedTools", HERRAMIENTAS])
+        .args(["--append-system-prompt", sistema]);
+    if let Some(m) = &paso.modelo {
+        c.args(["--model", m]);
+    }
+    c.stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("No he podido lanzar Claude Code ({}): {e}", bin.display()))
+}
+
+/// Lee la salida de un Claude ya arrancado hasta que termina. Devuelve su código de salida y
+/// su evento `result`.
+fn seguir(m: &Compartido, registro: &mut Option<std::fs::File>) -> (Option<i32>, Option<Value>) {
+    let (salida, errores) = {
+        let mut g = m.lock().unwrap();
+        let Some(h) = g.hijo.as_mut() else { return (None, None) };
+        (h.stdout.take(), h.stderr.take())
+    };
+    // stderr va en su hilo: si se llenara mientras se lee stdout, Claude se quedaría parado.
+    let errores = errores.map(|e| std::thread::spawn(move || BufReader::new(e).lines().map_while(Result::ok).collect::<Vec<_>>()));
+    let mut ultimo = None;
+    for l in salida.into_iter().flat_map(|s| BufReader::new(s).lines().map_while(Result::ok)) {
+        if let Some(r) = registro.as_mut() {
+            let _ = writeln!(r, "{l}");
+        }
+        let Ok(ev) = serde_json::from_str::<Value>(&l) else { continue };
+        m.lock().unwrap().lineas.extend(resumir(&ev));
+        if ev["type"] == "result" {
+            ultimo = Some(ev);
+        }
+    }
+    let err = errores.and_then(|h| h.join().ok()).unwrap_or_default();
+    let mut g = m.lock().unwrap();
+    let codigo = g.hijo.take().and_then(|mut h| h.wait().ok()).and_then(|s| s.code());
+    g.lineas.extend(err.iter().filter(|l| !l.trim().is_empty()).take(20).map(|l| format!("! {l}")));
+    (codigo, ultimo)
+}
+
 /// Arranca Claude en `dir` con `sistema` como instrucciones añadidas y lee su salida en otro
 /// hilo. Todo lo que llega se guarda además en `.montaje/registro.jsonl`, para poder ver qué
 /// pasó si algo sale mal.
 pub fn lanzar(bin: &Path, dir: &Path, prompt: &str, sistema: &str, m: Compartido) -> Result<(), String> {
-    let mut hijo = Command::new(bin)
-        .current_dir(dir)
-        .args(["-p", prompt, "--output-format", "stream-json", "--verbose", "--allowedTools", HERRAMIENTAS])
-        .args(["--append-system-prompt", sistema])
-        .stdin(Stdio::null())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::piped())
-        .spawn()
-        .map_err(|e| format!("No he podido lanzar Claude Code ({}): {e}", bin.display()))?;
-    let salida = hijo.stdout.take().ok_or("sin salida de Claude")?;
-    let errores = hijo.stderr.take();
-    {
-        let mut g = m.lock().unwrap();
-        g.lineas = vec![format!("$ claude -p … (en {})", dir.display())];
-        g.fin = None;
-        g.hijo = Some(hijo);
+    lanzar_pasos(bin, dir, vec![Paso { prompt: prompt.into(), ..Default::default() }], sistema, m)
+}
+
+/// Como `lanzar`, con varios encargos seguidos: cada uno empieza si el anterior acabó bien y
+/// nadie ha cancelado.
+pub fn lanzar_pasos(bin: &Path, dir: &Path, pasos: Vec<Paso>, sistema: &str, m: Compartido) -> Result<(), String> {
+    let mut pasos = pasos.into_iter();
+    let primero = pasos.next().ok_or("No hay nada que pedir.")?;
+    if let Some(antes) = &primero.antes {
+        antes()?;
     }
+    let hijo = arrancar(bin, dir, &primero, sistema)?;
+    *m.lock().unwrap() = Montaje {
+        lineas: vec![format!("$ claude -p … (en {})", dir.display())],
+        hijo: Some(hijo),
+        vivo: true,
+        ..Default::default()
+    };
     let reg_dir = dir.join(".montaje");
     let _ = std::fs::create_dir_all(&reg_dir);
     let mut registro = std::fs::OpenOptions::new().create(true).append(true).open(reg_dir.join("registro.jsonl")).ok();
+    let (bin, dir, sistema) = (bin.to_path_buf(), dir.to_path_buf(), sistema.to_string());
     std::thread::spawn(move || {
-        let mut ultimo: Option<Value> = None;
-        for l in BufReader::new(salida).lines().map_while(Result::ok) {
-            if let Some(r) = registro.as_mut() {
-                let _ = writeln!(r, "{l}");
+        let mut coste: Option<f64> = None;
+        loop {
+            let (codigo, ultimo) = seguir(&m, &mut registro);
+            if let Some(c) = ultimo.as_ref().and_then(|u| u["total_cost_usd"].as_f64()) {
+                coste = Some(coste.unwrap_or(0.0) + c);
             }
-            let Ok(ev) = serde_json::from_str::<Value>(&l) else { continue };
-            let nuevas = resumir(&ev);
+            let mut ok = codigo == Some(0) && ultimo.as_ref().is_some_and(|u| !u["is_error"].as_bool().unwrap_or(false));
+            let mut resultado = ultimo.as_ref().and_then(|u| u["result"].as_str()).unwrap_or("").to_string();
             let mut g = m.lock().unwrap();
-            g.lineas.extend(nuevas);
-            if ev["type"] == "result" {
-                ultimo = Some(ev);
+            ok = ok && !g.cancelado;
+            if ok {
+                if let Some(paso) = pasos.next() {
+                    // Con el cerrojo echado: así «Cancelar» no cae entre un paso y el siguiente.
+                    match paso.antes.as_ref().map_or(Ok(()), |f| f()).and_then(|_| arrancar(&bin, &dir, &paso, &sistema)) {
+                        Ok(h) => {
+                            g.hijo = Some(h);
+                            g.paso += 1;
+                            continue;
+                        }
+                        Err(e) => {
+                            g.lineas.push(format!("! {e}"));
+                            ok = false;
+                            resultado = e;
+                        }
+                    }
+                }
             }
+            g.fin = Some(json!({ "ok": ok, "cancelado": g.cancelado, "codigo": codigo, "coste_usd": coste, "resultado": resultado }));
+            g.vivo = false;
+            return;
         }
-        let err = errores.map(|e| BufReader::new(e).lines().map_while(Result::ok).collect::<Vec<_>>().join("\n")).unwrap_or_default();
-        let mut g = m.lock().unwrap();
-        let codigo = g.hijo.take().and_then(|mut h| h.wait().ok()).and_then(|s| s.code());
-        if !err.trim().is_empty() {
-            g.lineas.extend(err.lines().take(20).map(|l| format!("! {l}")));
-        }
-        let ok = codigo == Some(0) && ultimo.as_ref().is_some_and(|u| !u["is_error"].as_bool().unwrap_or(false));
-        g.fin = Some(json!({
-            "ok": ok,
-            "codigo": codigo,
-            "coste_usd": ultimo.as_ref().and_then(|u| u["total_cost_usd"].as_f64()),
-            "resultado": ultimo.as_ref().and_then(|u| u["result"].as_str()).unwrap_or(""),
-        }));
     });
     Ok(())
 }
@@ -233,6 +311,10 @@ pub fn lanzar(bin: &Path, dir: &Path, prompt: &str, sistema: &str, m: Compartido
 /// Corta el trabajo de Claude. Lo que ya escribió se queda: se puede continuar después.
 pub fn cancelar(m: &Compartido) {
     let mut g = m.lock().unwrap();
+    if !g.vivo {
+        return;
+    }
+    g.cancelado = true;
     if let Some(h) = g.hijo.as_mut() {
         let _ = h.kill();
     }
@@ -261,6 +343,92 @@ mod tests {
         let e = encargo(&a, false);
         assert!(e.contains("español (España)") && e.contains("japonés (código ja)"));
         assert!(encargo(&a, true).contains("se cortó"));
+    }
+
+    #[test]
+    fn solo_modelos_de_la_lista() {
+        assert_eq!(modelo(Some("sonnet")), Ok(Some("sonnet".into())));
+        assert_eq!(modelo(None), Ok(None));
+        assert_eq!(modelo(Some(" ")), Ok(None));
+        assert!(modelo(Some("--dangerously-skip-permissions")).is_err());
+    }
+
+    /// Un `claude` de mentira que apunta sus argumentos en args.txt.
+    #[cfg(unix)]
+    fn falso(nombre: &str, cuerpo: &str) -> (PathBuf, PathBuf) {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = std::env::temp_dir().join(format!("la-claude-{nombre}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let bin = dir.join("claude");
+        std::fs::write(&bin, format!("#!/bin/sh\necho \"$2 $*\" | tr '\\n' ' ' >> args.txt\necho >> args.txt\n{cuerpo}\n")).unwrap();
+        std::fs::set_permissions(&bin, std::fs::Permissions::from_mode(0o755)).unwrap();
+        (dir, bin)
+    }
+
+    #[cfg(unix)]
+    fn esperar(m: &Compartido) -> Value {
+        for _ in 0..500 {
+            if let Some(f) = m.lock().unwrap().fin.clone() {
+                return f;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        panic!("no termina");
+    }
+
+    #[cfg(unix)]
+    const BIEN: &str = r#"echo '{"type":"result","is_error":false,"total_cost_usd":0.5,"result":"hecho"}'"#;
+
+    #[cfg(unix)]
+    #[test]
+    fn el_modelo_va_solo_en_su_paso() {
+        let (dir, bin) = falso("pasos", BIEN);
+        let m = Compartido::default();
+        let pasos = vec![
+            Paso { prompt: "corrige".into(), ..Default::default() },
+            Paso { prompt: "escribe".into(), modelo: Some("sonnet".into()), ..Default::default() },
+        ];
+        lanzar_pasos(&bin, &dir, pasos, "reglas", m.clone()).unwrap();
+        let fin = esperar(&m);
+        assert_eq!((fin["ok"].as_bool(), fin["coste_usd"].as_f64()), (Some(true), Some(1.0)));
+        assert_eq!(m.lock().unwrap().paso, 1);
+        let args = std::fs::read_to_string(dir.join("args.txt")).unwrap();
+        let l: Vec<&str> = args.lines().collect();
+        assert_eq!(l.len(), 2);
+        assert!(l[0].starts_with("corrige") && !l[0].contains("--model"));
+        assert!(l[1].starts_with("escribe") && l[1].contains("--model sonnet"));
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn no_escribe_si_no_hay_correccion() {
+        let (dir, bin) = falso("previa", BIEN);
+        let m = Compartido::default();
+        let pasos = vec![
+            Paso { prompt: "corrige".into(), ..Default::default() },
+            Paso { prompt: "escribe".into(), antes: Some(Box::new(|| Err("sin corrección".into()))), ..Default::default() },
+        ];
+        lanzar_pasos(&bin, &dir, pasos, "", m.clone()).unwrap();
+        let fin = esperar(&m);
+        assert_eq!((fin["ok"].as_bool(), fin["resultado"].as_str()), (Some(false), Some("sin corrección")));
+        assert_eq!(std::fs::read_to_string(dir.join("args.txt")).unwrap().lines().count(), 1);
+        let _ = std::fs::remove_dir_all(dir);
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn cancelar_para_los_pasos_que_faltan() {
+        let (dir, bin) = falso("cancelar", "exec sleep 5");
+        let m = Compartido::default();
+        let pasos = vec![Paso { prompt: "corrige".into(), ..Default::default() }, Paso { prompt: "escribe".into(), ..Default::default() }];
+        lanzar_pasos(&bin, &dir, pasos, "", m.clone()).unwrap();
+        cancelar(&m);
+        let fin = esperar(&m);
+        assert_eq!((fin["ok"].as_bool(), fin["cancelado"].as_bool()), (Some(false), Some(true)));
+        assert_eq!(m.lock().unwrap().paso, 0);
+        let _ = std::fs::remove_dir_all(dir);
     }
 
     #[test]

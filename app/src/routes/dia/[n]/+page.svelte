@@ -11,6 +11,7 @@
   import Ejercicios from "#lib/components/Ejercicios.svelte";
   import Markdown from "#lib/components/Markdown.svelte";
   import Correccion from "#lib/components/Correccion.svelte";
+  import HojaEnviar from "#lib/components/HojaEnviar.svelte";
   import ClaudeDia from "#lib/components/ClaudeDia.svelte";
   import { etiquetaDia } from "#lib/api.ts";
 
@@ -31,6 +32,9 @@
   let leido = $state(false);
   let error = $state("");
   let aviso = $state("");
+  // Sin Claude Code en el equipo no hay panel: la hoja se corrige fuera y se importa.
+  let conClaude = $state<boolean | null>(api.enTauri ? null : false);
+  if (api.enTauri) api.claude().then((c) => (conClaude = c.instalado)).catch(() => (conClaude = false));
   let pop = $state<{ t: Token; x: number; y: number } | null>(null);
 
   // Minutos por sección, para tiempos_min del JSON exportado.
@@ -240,11 +244,24 @@
       <button class="btn primary" disabled={!leido} onclick={() => ir("ejercicios")}>Ir a los ejercicios →</button>
     </div>
   {:else if paso === "correccion"}
-    <div class="ex">
-      {#if api.enTauri}
-        <ClaudeDia dia={partes.dia} extra={partes.extra} corregido={!!corr} respuestas={jsonRespuestas} oncambio={() => cargarCorreccion()} />
+    <div class="ex correccion" class:dos={conClaude}>
+      <div>
+        {#if corr}
+          <Correccion {dia} extra={partes.extra} {corr} {respuestas} oncambio={() => cargarCorreccion()} />
+        {:else}
+          <HojaEnviar {dia} extra={partes.extra} {respuestas} fuera={conClaude === false} onrepasar={() => ir("ejercicios")} onexportar={exportar} oncopiar={copiar} {aviso} oncambio={() => cargarCorreccion()} />
+        {/if}
+        {#if conClaude === false && api.enTauri}
+          <p class="note">Con Claude Code instalado y con la sesión iniciada en este equipo, podrías pedir aquí la corrección y el día siguiente sin salir de la app.</p>
+        {/if}
+      </div>
+      {#if conClaude}
+        <aside>
+          {#key etiqueta}
+            <ClaudeDia dia={partes.dia} extra={partes.extra} foco={dia.foco} corr={corr?.correccion ?? null} respuestas={jsonRespuestas} oncambio={() => cargarCorreccion()} />
+          {/key}
+        </aside>
       {/if}
-      <Correccion {dia} extra={partes.extra} {corr} {respuestas} oncambio={() => cargarCorreccion()} />
     </div>
   {:else}
     <div class="ex" data-zona="Ejercicios">
@@ -282,7 +299,7 @@
   .steps { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 14px; padding: 10px 0; position: sticky; top: 0; z-index: 10; background: var(--bg); border-bottom: 1px solid var(--line); }
   .steps button { border: 1px solid var(--line); background: var(--surface); border-radius: 99px; padding: 6px 14px; font-weight: 600; font-size: 13px; color: var(--ink-2); }
   .steps button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
-  .nota-chip { margin-left: 8px; background: var(--accent); color: var(--accent-ink); border-radius: 99px; padding: 0 7px; font-size: 12px; }
+  .nota-chip { margin-left: 8px; background: var(--accent-soft); color: var(--ink); border-radius: 99px; padding: 0 7px; font-size: 12px; }
   .steps button:disabled { opacity: .45; cursor: not-allowed; }
   .intro { font-family: var(--read); font-size: 18px; line-height: 1.7; max-width: 70ch; }
   .intro em { font-style: normal; font-weight: 600; color: var(--accent); }
@@ -309,6 +326,13 @@
   .lemma { font-family: var(--read); font-size: 20px; font-weight: 600; }
   .gram { color: var(--muted); font-size: 12px; margin: 2px 0 10px; }
   .ex { max-width: 1160px; }
+  .correccion { max-width: 820px; margin-top: 22px; }
+  .correccion.dos { max-width: 1160px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 28px; align-items: start; }
+  .correccion aside { position: sticky; top: calc(var(--pasos, 0px) + 12px); max-height: calc(100vh - var(--pasos, 0px) - 24px); overflow-y: auto; }
+  @media (max-width: 980px) {
+    .correccion.dos { grid-template-columns: minmax(0, 1fr); }
+    .correccion aside { position: static; max-height: none; }
+  }
   .guia { max-width: 900px; }
   .guia .note a { color: var(--accent); }
   .indice { display: flex; flex-wrap: wrap; gap: 6px; margin: 14px 0 18px; }

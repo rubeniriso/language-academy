@@ -32,6 +32,10 @@ struct TrabajoDia {
     extra: Option<i64>,
     corregir: bool,
     siguiente: bool,
+    /// Alias del modelo elegido para la historia.
+    modelo: Option<String>,
+    /// Si ya se ha visto la corrección que ha dejado Claude.
+    corregido: bool,
     /// Días que había al lanzar, para saber cuál es el nuevo.
     dias_antes: Vec<(i64, Option<i64>)>,
     desde: std::time::SystemTime,
@@ -195,7 +199,7 @@ fn montar_academia(app: State<App>, id: String) -> R<()> {
     let a = repo::leer_curso(&dir);
     let (bin, _) = claude::detectar().ok_or("No encuentro Claude Code. Instálalo e inicia sesión (claude en una terminal), o usa «Copiar instrucciones».")?;
     let m = app.montajes.lock().unwrap().entry(id).or_default().clone();
-    if m.lock().unwrap().hijo.is_some() {
+    if m.lock().unwrap().vivo {
         return Err("Ya se está montando.".into());
     }
     let continuar = dir.join("idioma.md").exists();
@@ -218,7 +222,7 @@ fn estado_montaje(app: State<App>, id: String) -> R<Value> {
         Some(m) => {
             let g = m.lock().unwrap();
             let n = g.lineas.len();
-            (g.lineas[n.saturating_sub(60)..].to_vec(), g.fin.clone(), g.hijo.is_some())
+            (g.lineas[n.saturating_sub(60)..].to_vec(), g.fin.clone(), g.vivo)
         }
         None => (vec![], None, false),
     };
@@ -461,13 +465,15 @@ fn pedir_dia(
     corregir: bool,
     siguiente: bool,
     indicaciones: Option<String>,
+    modelo: Option<String>,
 ) -> R<()> {
+    let modelo = claude::modelo(modelo.as_deref())?;
     if !corregir && !siguiente {
         return Err("No hay nada que pedir.".into());
     }
     let r = app.repo()?;
     let mut t = app.trabajo_dia.lock().unwrap();
-    if t.as_ref().is_some_and(|t| t.m.lock().unwrap().hijo.is_some()) {
+    if t.as_ref().is_some_and(|t| t.m.lock().unwrap().vivo) {
         return Err("Claude ya está trabajando en un día. Espera a que termine o cancélalo.".into());
     }
     serde_json::from_str::<Value>(&respuestas).map_err(|e| format!("Las respuestas no son un JSON válido: {e}"))?;
@@ -481,36 +487,67 @@ fn pedir_dia(
     std::fs::create_dir_all(ruta.parent().unwrap()).map_err(err)?;
     std::fs::write(&ruta, &respuestas).map_err(|e| format!("{}: {e}", ruta.display()))?;
     let m = claude::Compartido::default();
-    let prompt = claude::encargo_dia(&nn, &rel, corregir, siguiente, indicaciones.as_deref().unwrap_or(""));
-    claude::lanzar(&bin, &r, &prompt, &claude::instrucciones_dia(), m.clone())?;
-    app.db.lock().unwrap().evento("pedir_dia", Some(repo::clave_dia(dia, extra)), &json!({ "corregir": corregir, "siguiente": siguiente }).to_string()).map_err(err)?;
-    *t = Some(TrabajoDia { academia: r.clone(), dia, extra, corregir, siguiente, dias_antes: dias_de(&r), desde: std::time::SystemTime::now(), m });
+    let dias_antes = dias_de(&r);
+    // Corregir y escribir van en dos lanzamientos: la nota se ve en cuanto está, y el modelo
+    // elegido solo cuenta para la historia. Las indicaciones van al último.
+    let desde = std::time::SystemTime::now();
+    let ind = indicaciones.as_deref().unwrap_or("");
+    let mut pasos = vec![];
+    if corregir {
+        let prompt = claude::encargo_dia(&nn, &rel, true, false, if siguiente { "" } else { ind });
+        pasos.push(claude::Paso { prompt, ..Default::default() });
+    }
+    if siguiente {
+        let academia = r.clone();
+        pasos.push(claude::Paso {
+            prompt: claude::encargo_dia(&nn, &rel, false, true, ind),
+            modelo: modelo.clone(),
+            antes: corregir.then(|| {
+                Box::new(move || {
+                    if correccion_reciente(&academia, dia, extra, desde) {
+                        Ok(())
+                    } else {
+                        Err("Claude no ha dejado la corrección donde la app la lee, así que no ha escrito el día siguiente.".to_string())
+                    }
+                }) as Box<dyn Fn() -> R<()> + Send>
+            }),
+        });
+    }
+    claude::lanzar_pasos(&bin, &r, pasos, &claude::instrucciones_dia(), m.clone())?;
+    app.db.lock().unwrap().evento("pedir_dia", Some(repo::clave_dia(dia, extra)), &json!({ "corregir": corregir, "siguiente": siguiente, "modelo": modelo }).to_string()).map_err(err)?;
+    *t = Some(TrabajoDia { academia: r.clone(), dia, extra, corregir, siguiente, modelo, corregido: false, dias_antes, desde, m });
     Ok(())
 }
 
-/// Dónde va Claude con el día pedido. Al terminar dice si hay corrección nueva y qué día se
-/// escribió. Si Claude dejó la corrección en dia-NN/, se quita la importada a mano, que la taparía.
+/// Si Claude ha dejado en dia-NN/ una corrección válida desde que se le pidió.
+fn correccion_reciente(academia: &Path, dia: i64, extra: Option<i64>, desde: std::time::SystemTime) -> bool {
+    std::fs::metadata(&repo::rutas_correccion(academia, dia, extra)[0])
+        .and_then(|m| m.modified())
+        .is_ok_and(|m| m >= desde)
+        && repo::leer_correccion(academia, dia, extra).is_some()
+}
+
+/// Dónde va Claude con el día pedido: en qué paso, si ya hay corrección nueva (también mientras
+/// escribe la historia) y, al terminar, qué día escribió. Si Claude dejó la corrección en dia-NN/, se quita la importada a mano, que la taparía.
 #[tauri::command]
 fn estado_pedir_dia(app: State<App>) -> R<Value> {
     let r = app.repo.lock().unwrap().clone();
-    let t = app.trabajo_dia.lock().unwrap();
-    let Some(t) = t.as_ref().filter(|t| Some(&t.academia) == r.as_ref()) else {
+    let mut t = app.trabajo_dia.lock().unwrap();
+    let Some(t) = t.as_mut().filter(|t| Some(&t.academia) == r.as_ref()) else {
         return Ok(Value::Null);
     };
-    let (lineas, fin, corriendo) = {
+    let (lineas, fin, corriendo, paso) = {
         let g = t.m.lock().unwrap();
         let n = g.lineas.len();
-        (g.lineas[n.saturating_sub(60)..].to_vec(), g.fin.clone(), g.hijo.is_some())
+        (g.lineas[n.saturating_sub(60)..].to_vec(), g.fin.clone(), g.vivo, g.paso)
     };
-    let mut corregido = false;
+    // Una sola vez: si después se importa otra corrección a mano, esa se queda.
+    if t.corregir && !t.corregido && (paso > 0 || !corriendo) && correccion_reciente(&t.academia, t.dia, t.extra, t.desde) {
+        app.db.lock().unwrap().borrar_correccion(repo::clave_dia(t.dia, t.extra)).map_err(err)?;
+        t.corregido = true;
+    }
     let mut nuevo = Value::Null;
     if !corriendo && fin.is_some() {
-        let oficial = &repo::rutas_correccion(&t.academia, t.dia, t.extra)[0];
-        let reciente = std::fs::metadata(oficial).and_then(|m| m.modified()).is_ok_and(|m| m >= t.desde);
-        if t.corregir && reciente && repo::leer_correccion(&t.academia, t.dia, t.extra).is_some() {
-            corregido = true;
-            app.db.lock().unwrap().borrar_correccion(repo::clave_dia(t.dia, t.extra)).map_err(err)?;
-        }
         if t.siguiente {
             nuevo = dias_de(&t.academia)
                 .into_iter()
@@ -528,7 +565,9 @@ fn estado_pedir_dia(app: State<App>) -> R<Value> {
         "corriendo": corriendo,
         "lineas": lineas,
         "fin": fin,
-        "corregido": corregido,
+        "fase": if t.corregir && paso == 0 { "corregir" } else { "escribir" },
+        "modelo": t.modelo,
+        "corregido": t.corregido,
         "nuevo": nuevo,
     }))
 }

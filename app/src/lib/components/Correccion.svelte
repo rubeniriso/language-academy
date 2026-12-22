@@ -1,41 +1,20 @@
 <script lang="ts">
   import { curso } from "#lib/curso.svelte.ts";
-  // Paso «Corrección» del día: nota, resumen y la hoja corregida (docs/formato-json.md §3).
+  // Paso «Corrección» con la hoja corregida: nota, fallos primero y aciertos plegados (docs/formato-json.md §3).
   import { api } from "#lib/api.ts";
+  import { diferencia, type Trozo } from "#lib/diferencia.ts";
   import type { Dia, DiaCorregido, Item } from "#lib/types.ts";
+  import ImportarCorreccion from "#lib/components/ImportarCorreccion.svelte";
 
   let { dia, extra = null, corr, respuestas, oncambio }: {
     dia: Dia;
     extra?: number | null;
-    corr: DiaCorregido | null;
+    corr: DiaCorregido;
     respuestas: Record<string, string>;
     oncambio: () => void;
   } = $props();
 
-  const nn = $derived(extra ? `${String(dia.dia).padStart(2, "0")}-${extra}` : String(dia.dia).padStart(2, "0"));
-  let pegado = $state("");
-  let aviso = $state("");
-  let soloFallos = $state(false);
   let importando = $state(false);
-
-  async function importar(texto: string) {
-    aviso = "";
-    try {
-      await api.importarCorreccion(texto, dia.dia, extra);
-      pegado = "";
-      importando = false;
-      oncambio();
-    } catch (e) {
-      aviso = String(e instanceof Error ? e.message : e);
-    }
-  }
-
-  async function desdeArchivo(e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    const f = input.files?.[0];
-    input.value = "";
-    if (f) await importar(await f.text());
-  }
 
   async function quitar() {
     await api.borrarCorreccion(dia.dia, extra);
@@ -44,141 +23,155 @@
 
   function texto(it: Item, v: unknown): string {
     if (v == null || v === "") return "—";
-    if (it.opciones && typeof v === "string" && /^[a-z]$/.test(v)) {
-      const i = v.charCodeAt(0) - 97;
-      return it.opciones[i] ? `${v}) ${it.opciones[i]}` : v;
-    }
+    if (it.opciones && typeof v === "string" && /^[a-z]$/.test(v)) return it.opciones[v.charCodeAt(0) - 97] ?? v;
     return String(v);
   }
 
-  const c = $derived(corr?.correccion);
-  const fallos = $derived(c ? Object.values(c.items).filter((i) => !i.ok).length : 0);
+  const c = $derived(corr.correccion);
   const bloques = $derived(
-    c
-      ? dia.ejercicios
-          .map((b) => ({ ...b, items: b.items.filter((it) => c.items[it.id] && (!soloFallos || !c.items[it.id].ok)) }))
-          .filter((b) => b.items.length)
-      : [],
+    dia.ejercicios
+      .map((b) => ({
+        titulo: b.titulo,
+        items: b.items
+          .filter((it) => c.items[it.id])
+          .map((it) => {
+            const r = c.items[it.id];
+            const sol = corr.soluciones[it.id];
+            const dada = texto(it, r.dada ?? respuestas[it.id] ?? (r.ok ? sol?.respuesta : null));
+            const buena = texto(it, r.correcta ?? sol?.respuesta);
+            const [mal, bien]: [Trozo[], Trozo[]] =
+              it.opciones || dada === "—" ? [[{ t: dada, cambia: false }], [{ t: buena, cambia: false }]] : diferencia(dada, buena);
+            return { it, r, dada, buena, mal, bien, explicacion: r.comentario ?? sol?.explicacion };
+          }),
+      }))
+      .filter((b) => b.items.length)
+      .map((b) => ({ ...b, bien: b.items.filter((i) => i.r.ok), ...tabla(b.items.filter((i) => i.r.ok)) })),
   );
-  const tono = $derived(!c ? "" : c.nota >= 8.5 ? "alta" : c.nota >= 6 ? "media" : "baja");
+  const fallos = $derived(bloques.flatMap((b) => b.items.filter((i) => !i.r.ok)));
+  const corregidas = $derived(bloques.reduce((s, b) => s + b.items.length, 0));
+
+  /** Los paradigmas («kalkmak · ben») se enseñan en columnas, una por verbo. */
+  function tabla<T extends { it: Item; dada: string }>(items: T[]) {
+    const v = items.map((i) => i.it.enunciado.split(" · "));
+    if (!v.length || v.some((p) => p.length !== 2)) return { columnas: null };
+    const m = new Map<string, { persona: string; forma: string }[]>();
+    items.forEach((i, n) => m.set(v[n][0], [...(m.get(v[n][0]) ?? []), { persona: v[n][1], forma: i.dada }]));
+    return { columnas: [...m] };
+  }
 </script>
 
-{#if c && corr && !importando}
-  <div class="resumen card" data-zona="Resumen de la corrección">
-    <div class="nota {tono}">
-      <span class="num">{c.nota.toLocaleString("es-ES", { maximumFractionDigits: 1 })}</span><span class="de">/ 10</span>
-    </div>
+{#snippet marcado(trozos: Trozo[], clase: string)}{#each trozos as t}{#if t.cambia}<mark class={clase}>{t.t}</mark>{:else}{t.t}{/if}{/each}{/snippet}
+
+<div class="corr">
+  <section class="resumen" data-zona="Resumen de la corrección">
+    <div class="nota" aria-label="Nota: {c.nota} de 10">{c.nota.toLocaleString("es-ES", { maximumFractionDigits: 1 })}</div>
     <div class="datos">
-      <p class="linea">
-        {#if c.aciertos != null && c.total != null}<b>{c.aciertos} de {c.total}</b> bien · {fallos} {fallos === 1 ? "fallo" : "fallos"}{/if}
-        {#if c.corregido_por}<span class="muted"> · corregido por {c.corregido_por}</span>{/if}
+      <p class="titular">
+        {c.aciertos ?? corregidas - fallos.length} de {c.total ?? corregidas} bien{fallos.length ? ` · ${fallos.length} ${fallos.length === 1 ? "fallo" : "fallos"}` : ""}
       </p>
-      <dl>
-        {#if c.error_mas_frecuente}<dt>Error más frecuente</dt><dd>{c.error_mas_frecuente}</dd>{/if}
+      {#if c.comentario_general}<p>{c.comentario_general}</p>{/if}
+      <p class="puntos">
+        {#if c.error_mas_frecuente}<span>Error más frecuente: <b>{c.error_mas_frecuente}</b></span>{/if}
         {#each Object.entries(c.progreso ?? {}) as [punto, p]}
-          <dt>{punto}</dt><dd>{p.antes === p.despues ? `se queda en ${p.despues}` : `${p.antes} → ${p.despues}`}</dd>
+          <span>{punto} {#if p.antes === p.despues}se queda en <b>{p.despues}</b>{:else}pasa de {p.antes} a <b>{p.despues}</b>{/if}</span>
         {/each}
-        {#if c.siguiente_foco}<dt>Foco siguiente</dt><dd>{c.siguiente_foco}</dd>{/if}
-      </dl>
-      {#if c.comentario_general}<p class="comentario">{c.comentario_general}</p>{/if}
+      </p>
     </div>
+  </section>
+
+  <div class="mapa">
+    {#each bloques as b}
+      <div>
+        <div class="celdas" aria-hidden="true">{#each b.items as i}<span class:mal={!i.r.ok}></span>{/each}</div>
+        <div class="pie">{b.titulo} · <b>{b.bien.length}/{b.items.length}</b></div>
+      </div>
+    {/each}
   </div>
 
-  <div class="filters">
-    <button class="chip" class:on={!soloFallos} onclick={() => (soloFallos = false)}>Toda la hoja</button>
-    <button class="chip" class:on={soloFallos} onclick={() => (soloFallos = true)}>Solo fallos · {fallos}</button>
-  </div>
-
-  {#each bloques as b}
-    <section class="card bloque" data-zona={b.titulo}>
-      <h3>{b.titulo}</h3>
-      {#each b.items as it (it.id)}
-        {@const r = c.items[it.id]}
-        {@const sol = corr.soluciones[it.id]}
-        {@const dada = r.dada ?? respuestas[it.id] ?? (r.ok ? sol?.respuesta : null)}
-        <div class="item" class:mal={!r.ok}>
-          <span class="marca" aria-label={r.ok ? "Bien" : "Mal"}>{r.ok ? "✓" : "✗"}</span>
-          <div>
-            <div class="enunciado">{it.enunciado}</div>
-            <div class="resp">
-              <span class="tuya" lang={curso.lang}>{texto(it, dada)}</span>
-              {#if r.correcta && r.correcta !== dada}
-                <span class="flecha">→</span><span class="buena" lang={curso.lang}>{texto(it, r.correcta)}</span>
-              {:else if !r.ok}
-                <span class="flecha">→</span><span class="buena" lang={curso.lang}>{texto(it, sol?.respuesta)}</span>
-              {/if}
-            </div>
-            {#if r.comentario || (!r.ok && sol?.explicacion)}
-              <p class="expl">{#if r.tipo_error}<span class="tipo">{r.tipo_error}</span>{/if}{r.comentario ?? sol?.explicacion}</p>
-            {/if}
+  {#if fallos.length}
+    <section class="card" data-zona="Tus fallos">
+      <h2>{fallos.length === 1 ? "Tu fallo" : `Tus ${fallos.length} fallos`}</h2>
+      {#each fallos as f (f.it.id)}
+        <article>
+          <div class="cab"><span>{f.it.enunciado}</span>{#if f.r.tipo_error}<span class="tipo">{f.r.tipo_error}</span>{/if}</div>
+          <div class="cambio" lang={curso.lang}>
+            <span class="tuya">{@render marcado(f.mal, "mal")}</span>
+            <span class="flecha" aria-label="corregido">→</span>
+            <span class="buena">{@render marcado(f.bien, "bien")}</span>
           </div>
-        </div>
+          {#if f.explicacion}<p class="expl">{f.explicacion}</p>{/if}
+        </article>
       {/each}
     </section>
-  {/each}
+  {/if}
 
-  <p class="note pie">
-    {corr.origen === "importada" ? "Corrección importada en la app." : `Corrección leída del repositorio (dia-${nn}/correccion-dia-${nn}.json).`}
-    <button class="link" onclick={() => (importando = true)}>Importar otra</button>
-    {#if corr.origen === "importada"}· <button class="link" onclick={quitar}>Quitar la importada</button>{/if}
+  <section class="card" data-zona="Lo que está bien">
+    <h2>{fallos.length ? "Lo que está bien" : "Todo está bien"}</h2>
+    {#each bloques.filter((b) => b.bien.length) as b}
+      <details>
+        <summary>{b.titulo} <span class="pie">· {b.bien.length} de {b.items.length}</span></summary>
+        {#if b.columnas}
+          <div class="columnas" lang={curso.lang}>
+            {#each b.columnas as [verbo, formas]}
+              <div><div class="pie">{verbo}</div>{#each formas as f}<div class="forma" title={f.persona}>{f.forma}</div>{/each}</div>
+            {/each}
+          </div>
+        {:else}
+          <dl>
+            {#each b.bien as i (i.it.id)}<div><dt>{i.it.enunciado}</dt><dd lang={curso.lang}>{i.dada}</dd></div>{/each}
+          </dl>
+        {/if}
+      </details>
+    {/each}
+  </section>
+
+  <p class="pie acciones">
+    <span>{corr.origen === "importada" ? "Corrección importada" : "Corregido"}{c.corregido_por ? ` por ${c.corregido_por === "claude" ? "Claude" : c.corregido_por}` : ""}.</span>
+    <button class="link" aria-expanded={importando} onclick={() => (importando = !importando)}>Importar otra corrección</button>
+    {#if corr.origen === "importada"}<button class="link" onclick={quitar}>Quitar la importada</button>{/if}
   </p>
-{:else}
-  <div class="card importar" data-zona="Importar corrección">
-    <h3>{c ? "Importar otra corrección" : "Aún no hay corrección"}</h3>
-    <p>
-      Exporta tus respuestas en Ejercicios y pásalas a Claude o Cursor. Si guardan la corrección en
-      <code>dia-{nn}/correccion-dia-{nn}.json</code> del repositorio, aparece aquí sola. Si te la dan en el chat, impórtala:
-    </p>
-    <label class="btn primary archivo">
-      Elegir archivo .json…
-      <input type="file" accept=".json,application/json" onchange={desdeArchivo} />
-    </label>
-    <p class="o">o pega el JSON:</p>
-    <textarea bind:value={pegado} rows="8" spellcheck="false" placeholder={`{ "formato": "turkish-academy/correccion@1", "dia": ${dia.dia}, … }`}></textarea>
-    <div class="acciones">
-      <button class="btn primary" disabled={!pegado.trim()} onclick={() => importar(pegado)}>Importar</button>
-      {#if c}<button class="btn" onclick={() => ((importando = false), (aviso = ""))}>Cancelar</button>{/if}
-    </div>
-    {#if aviso}<p class="error">{aviso}</p>{/if}
-  </div>
-{/if}
+  {#if importando}
+    <ImportarCorreccion dia={dia.dia} {extra} oncambio={() => ((importando = false), oncambio())} />
+  {/if}
+</div>
 
 <style>
-  .resumen { display: grid; grid-template-columns: auto 1fr; gap: 28px; align-items: start; margin-bottom: 16px; }
-  .nota { display: flex; align-items: baseline; gap: 4px; padding: 14px 20px; border-radius: 14px; background: var(--surface-2); }
-  .nota .num { font-family: var(--read); font-size: 48px; font-weight: 600; line-height: 1; }
-  .nota .de { color: var(--muted); font-size: 16px; }
-  .nota.alta { background: var(--ok-soft); }
-  .nota.alta .num { color: var(--ok); }
-  .linea { margin: 2px 0 10px; }
-  .muted { color: var(--muted); }
-  dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 10px; font-size: 14px; }
-  dt { color: var(--muted); }
-  dd { margin: 0; font-weight: 500; }
-  .comentario { font-family: var(--read); font-size: 16px; line-height: 1.6; margin: 0; color: var(--ink-2); max-width: 70ch; }
-  .bloque { margin-bottom: 14px; }
-  .bloque h3 { margin: 0 0 8px; }
-  .item { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .item:last-child { border-bottom: 0; }
-  .marca { font-weight: 700; color: var(--ok); }
-  .item.mal .marca { color: var(--bad); }
-  .enunciado { font-size: 13px; color: var(--muted); }
-  .resp { font-family: var(--read); font-size: 17px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
-  .item.mal .tuya { text-decoration: line-through; text-decoration-color: var(--bad); color: var(--ink-2); }
-  .flecha { color: var(--muted); }
-  .buena { color: var(--ok); font-weight: 600; }
-  .expl { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.5; }
-  .tipo { display: inline-block; font-size: 11px; font-weight: 600; background: var(--surface-2); border-radius: 99px; padding: 1px 8px; margin-right: 8px; color: var(--ink-2); }
-  .pie { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .link { border: 0; background: none; color: var(--accent); padding: 0; font: inherit; cursor: pointer; text-decoration: underline; }
-  .importar { max-width: 720px; }
-  .importar h3 { margin: 0 0 6px; }
-  .importar p { color: var(--ink-2); line-height: 1.5; }
-  .importar code { font-size: .9em; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
-  .archivo { position: relative; display: inline-flex; cursor: pointer; }
-  .archivo input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
-  .o { margin: 14px 0 6px; font-size: 13px; color: var(--muted); }
-  textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, monospace; font-size: 13px; border: 1px solid var(--line); background: var(--bg); color: var(--ink); border-radius: 8px; padding: 10px; resize: vertical; }
-  .acciones { display: flex; gap: 8px; margin-top: 10px; }
-  .importar .error { color: var(--bad); }
+  .corr { display: grid; gap: 20px; }
+  .resumen { display: flex; flex-wrap: wrap; gap: 16px 28px; align-items: flex-start; }
+  .nota { font-family: var(--read); font-size: 72px; font-weight: 600; line-height: 1; letter-spacing: -.03em; }
+  .datos { flex: 1 1 320px; display: grid; gap: 6px; }
+  .datos p { margin: 0; color: var(--ink-2); max-width: 70ch; }
+  .datos .titular { font-size: 17px; font-weight: 600; color: var(--ink); }
+  .puntos { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 14px; }
+  .puntos b { color: var(--ink); }
+  .mapa { display: flex; flex-wrap: wrap; gap: 16px 28px; }
+  .celdas { display: flex; flex-wrap: wrap; gap: 3px; align-items: flex-end; min-height: 22px; }
+  .celdas span { width: 12px; height: 12px; border-radius: 3px; background: color-mix(in srgb, var(--ok) 42%, var(--surface)); }
+  .celdas .mal { height: 22px; background: var(--bad); }
+  .pie { color: var(--muted); font-size: 13px; }
+  .mapa .pie { margin-top: 5px; }
+  .mapa b { color: var(--ink); }
+  .card { padding: 0; }
+  h2 { font-size: 16px; margin: 0; padding: 16px 20px 12px; }
+  article { padding: 18px 20px; border-top: 1px solid var(--line); display: grid; gap: 6px; }
+  .cab { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; color: var(--muted); font-size: 13px; }
+  .tipo { background: var(--surface-2); color: var(--ink-2); border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .cambio { font-family: var(--read); font-size: 23px; line-height: 1.35; display: flex; flex-wrap: wrap; gap: 4px 14px; align-items: baseline; }
+  .tuya { color: var(--ink-2); }
+  .buena { font-weight: 600; }
+  .flecha { color: var(--muted); font-size: 17px; }
+  mark { font-weight: 700; border-radius: 4px; padding: 0 2px; }
+  mark.mal { background: var(--bad-soft); color: var(--bad); }
+  mark.bien { background: var(--ok-soft); color: var(--ok); }
+  .expl { margin: 0; color: var(--ink-2); font-size: 14px; max-width: 64ch; }
+  details { border-top: 1px solid var(--line); }
+  summary { padding: 12px 20px; font-weight: 500; cursor: pointer; }
+  summary .pie { font-weight: 400; }
+  .columnas { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 18px; padding: 2px 20px 18px; }
+  .forma { font-family: var(--read); line-height: 1.7; }
+  dl { margin: 0; padding: 2px 20px 18px; display: grid; gap: 10px; }
+  dt { color: var(--muted); font-size: 13px; }
+  dd { margin: 0; font-family: var(--read); font-size: 16px; }
+  .acciones { display: flex; flex-wrap: wrap; gap: 4px 16px; margin: 0; }
+  .link { border: 0; background: none; color: var(--ink-2); padding: 0; text-decoration: underline; text-underline-offset: 3px; }
 </style>

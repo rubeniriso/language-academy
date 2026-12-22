@@ -148,8 +148,8 @@
   .nota { display: flex; align-items: baseline; gap: 4px; padding: 14px 20px; border-radius: 14px; background: var(--surface-2); }
   .nota .num { font-family: var(--read); font-size: 48px; font-weight: 600; line-height: 1; }
   .nota .de { color: var(--muted); font-size: 16px; }
-  .nota.alta { background: var(--accent-soft); }
-  .nota.alta .num { color: var(--accent); }
+  .nota.alta { background: var(--ok-soft); }
+  .nota.alta .num { color: var(--ok); }
   .linea { margin: 2px 0 10px; }
   .muted { color: var(--muted); }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 0 0 10px; font-size: 14px; }
@@ -160,13 +160,13 @@
   .bloque h3 { margin: 0 0 8px; }
   .item { display: grid; grid-template-columns: 22px 1fr; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--line); }
   .item:last-child { border-bottom: 0; }
-  .marca { font-weight: 700; color: var(--accent); }
+  .marca { font-weight: 700; color: var(--ok); }
   .item.mal .marca { color: var(--bad); }
   .enunciado { font-size: 13px; color: var(--muted); }
   .resp { font-family: var(--read); font-size: 17px; display: flex; flex-wrap: wrap; gap: 8px; align-items: baseline; }
   .item.mal .tuya { text-decoration: line-through; text-decoration-color: var(--bad); color: var(--ink-2); }
   .flecha { color: var(--muted); }
-  .buena { color: var(--accent); font-weight: 600; }
+  .buena { color: var(--ok); font-weight: 600; }
   .expl { margin: 4px 0 0; font-size: 14px; color: var(--ink-2); line-height: 1.5; }
   .tipo { display: inline-block; font-size: 11px; font-weight: 600; background: var(--surface-2); border-radius: 99px; padding: 1px 8px; margin-right: 8px; color: var(--ink-2); }
   .pie { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }

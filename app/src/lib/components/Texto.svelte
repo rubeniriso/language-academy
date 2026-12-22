@@ -20,7 +20,7 @@
 
 <style>
   .w { position: relative; border-radius: 3px; cursor: pointer; }
-  .w:hover, .w:focus-visible { background: var(--accent-soft); outline: none; }
+  .w:hover, .w:focus-visible { background: var(--mark); color: var(--mark-ink); outline: none; }
   .w.v { text-decoration: underline dotted var(--dots); text-decoration-thickness: 2px; text-underline-offset: 5px; text-decoration-skip-ink: none; }
   .w.r::after { content: ""; position: absolute; top: .2em; right: -3px; width: 4px; height: 4px; border-radius: 50%; background: var(--accent); opacity: .7; }
   .tip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); background: var(--tip-bg); color: var(--tip-ink); font-family: var(--ui); font-size: 13px; line-height: 1.35; padding: 7px 10px; border-radius: 8px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s .15s; z-index: 5; font-style: normal; -webkit-user-select: none; user-select: none; text-decoration: none; }

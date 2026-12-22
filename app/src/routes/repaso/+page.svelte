@@ -243,7 +243,7 @@
   .carta { text-align: center; padding: 34px 28px; min-height: 220px; }
   .palabra { font-family: var(--read); font-size: 40px; font-weight: 600; letter-spacing: -.01em; }
   .frase { font-family: var(--read); font-size: 19px; line-height: 1.6; color: var(--ink-2); margin: 14px auto 0; max-width: 52ch; }
-  .frase mark { background: var(--accent-soft); color: var(--ink); border-radius: 3px; padding: 0 2px; }
+  .frase mark { background: var(--mark); color: var(--mark-ink); border-radius: 3px; padding: 0 2px; }
   hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
   .es { font-size: 24px; font-weight: 600; }
   .aqui { color: var(--muted); margin: 6px 0 0; }

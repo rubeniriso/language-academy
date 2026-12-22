@@ -145,7 +145,7 @@
   .aviso { font-size: 13px; color: var(--ink-2); }
   .log { font-family: ui-monospace, monospace; font-size: 12px; background: #15181b; color: #c9d1c7; border-radius: 12px; padding: 14px; height: 340px; overflow-y: auto; line-height: 1.6; }
   .log .err { color: #ec8d76; }
-  .log .vivo { color: #7cc2a9; }
+  .log .vivo { color: #ffc95a; }
   .log .gris { color: #8c9198; }
   .fin { margin-top: 14px; font-size: 14px; }
   .fin ul { margin: 6px 0 0; padding-left: 18px; color: var(--ink-2); }

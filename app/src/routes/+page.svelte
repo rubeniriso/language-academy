@@ -3,6 +3,8 @@
   import { api, etiquetaDia, rutaDia } from "#lib/api.ts";
   import { dominadas } from "#lib/dominadas.svelte.ts";
   import { repaso } from "#lib/repaso.svelte.ts";
+  import { curso } from "#lib/curso.svelte.ts";
+  import { saludo } from "#lib/idiomas.ts";
   import type { Resumen } from "#lib/srs.ts";
   import type { DiaResumen, Gramatica, Progreso } from "#lib/types.ts";
 
@@ -10,11 +12,13 @@
   let dias = $state<DiaResumen[]>([]);
   let gram = $state<Gramatica | null>(null);
   let error = $state("");
+  let listo = $state(false);
   let mazo = $state<Resumen | null>(null);
 
   onMount(async () => {
     try {
       [prog, dias] = await Promise.all([api.progreso(), api.dias()]);
+      listo = true;
       gram = await api.gramatica().catch(() => null);
       await repaso.cargar();
       mazo = await api.srs.resumen(repaso.reloj()).catch(() => null);
@@ -43,14 +47,15 @@
   const temaDe = $derived(new Map((gram?.temas ?? []).filter((t) => t.foco).reverse().map((t) => [t.foco!, t.id])));
 </script>
 
-<h1>Hoş geldin, Rubén</h1>
+<h1><span lang={curso.lang}>{saludo(curso.lang)}</span>{curso.alumno ? `, ${curso.alumno}` : ""}</h1>
 <p class="sub">
-  B1 → C1 · foco actual: <b>{prog?.estado?.foco_drill ?? "…"}</b>
+  {curso.datos.nivel.inicio} → {curso.datos.nivel.meta} · foco actual: <b>{prog?.estado?.foco_drill ?? "…"}</b>
   {#if prog?.progreso?.puntos && prog.estado}({prog.progreso.puntos[prog.estado.foco_drill] ?? "—"}){/if}
 </p>
 
-{#if error}<p class="error">{error}</p>{/if}
+{#if error}<p class="error">{error}</p>{:else if !listo}<p class="sub">Cargando…</p>{/if}
 
+{#if listo}
 <div class="grid4">
   <div class="card tile"><div class="num">{dias.length}</div><div class="lbl">{dias.length === 1 ? "Día escrito" : "Días escritos"}</div></div>
   <div class="card tile"><div class="num">{media == null ? "—" : media.toLocaleString("es-ES", { maximumFractionDigits: 1 })}</div><div class="lbl">{media == null ? "Nota media · aún no hay correcciones" : `Nota media · ${notas.length} ${notas.length === 1 ? "día corregido" : "días corregidos"}`}</div></div>
@@ -92,8 +97,8 @@
       <div class="card">
         <h3>Seguir donde lo dejaste</h3>
         <p class="titulo">Día {etiquetaDia(ultimo)} · {ultimo.titulo}</p>
-        <p class="sub" style="margin-bottom:14px">{[ultimo.tipo, ultimo.tematica].filter(Boolean).join(" · ")}</p>
-        <a class="btn primary" href={rutaDia(ultimo)}>Abrir →</a>
+        <p class="sub" style="margin-bottom:14px">{[ultimo.tipo, ultimo.tematica].filter(Boolean).join(" · ")}{ultimo.nota == null && ultimo.hechas ? ` · ${ultimo.hechas} de ${ultimo.total} respuestas` : ""}</p>
+        <a class="btn primary" href={rutaDia(ultimo)}>{ultimo.nota == null && ultimo.hechas ? "Seguir" : "Abrir"} →</a>
       </div>
     {/if}
     <div class="card">
@@ -110,6 +115,7 @@
     </div>
   </div>
 </div>
+{/if}
 
 <style>
   .grid4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; }
@@ -132,4 +138,8 @@
   .err-row { display: grid; grid-template-columns: 140px 1fr 24px; gap: 10px; align-items: center; font-size: 13px; }
   .err-row .bar { margin: 0; height: 10px; }
   .err-row .bar i { background: var(--l3); }
+  @media (max-width: 860px) {
+    .grid4 { grid-template-columns: repeat(2, 1fr); }
+    .grid2 { grid-template-columns: minmax(0, 1fr); }
+  }
 </style>

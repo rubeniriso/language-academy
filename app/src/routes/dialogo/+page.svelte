@@ -54,7 +54,7 @@
       </a>
     {:else}
       <article class="card day locked">
-        <div class="top"><span>{t.ambito}</span><span class="chip bad">Aún no</span></div>
+        <div class="top"><span>{t.ambito}</span><span class="chip candado"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>Aún no</span></div>
         <h4>{t.titulo}</h4>
         <p class="meta">{t.resumen}</p>
         <div class="chips"><span class="chip">{t.punto}</span><span class="chip">{t.nivel ?? "—"}</span></div>
@@ -71,6 +71,6 @@
   h4 { margin: 0; font-family: var(--read); font-size: 22px; font-weight: 600; }
   .meta { color: var(--ink-2); font-size: 13px; margin: 0; }
   .chips { display: flex; gap: 6px; flex-wrap: wrap; }
-  .locked { opacity: .72; }
-  .chip.bad { background: var(--bad-soft); color: var(--bad); }
+  .locked { border-style: dashed; background: transparent; box-shadow: none; }
+  .candado { display: inline-flex; gap: 5px; align-items: center; }
 </style>

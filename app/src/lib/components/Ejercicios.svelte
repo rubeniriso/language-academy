@@ -1,5 +1,7 @@
 <script lang="ts">
   import { curso } from "#lib/curso.svelte.ts";
+  import { onDestroy } from "svelte";
+  import Teclado from "#lib/components/Teclado.svelte";
   import { api } from "#lib/api.ts";
   import type { Bloque, BloqueEjercicios, Item } from "#lib/types.ts";
   import { componer, extraer, partir, type Huecos } from "#lib/huecos.ts";
@@ -10,26 +12,67 @@
     bloques,
     historia = [],
     respuestas = $bindable(),
-  }: { dia: number; extra?: number | null; bloques: BloqueEjercicios[]; historia?: Bloque[]; respuestas: Record<string, string> } = $props();
+    guardado = $bindable(""),
+  }: { dia: number; extra?: number | null; bloques: BloqueEjercicios[]; historia?: Bloque[]; respuestas: Record<string, string>; guardado?: EstadoGuardado } = $props();
 
   // Comprensión: la historia, a la derecha de las preguntas, para tenerla a mano.
   const parrafos = $derived(historia.flatMap((b) => (b.tipo === "parrafo" ? [b.tokens.map((t) => t.t).join("")] : [])));
 
-  let ultimo: HTMLInputElement | null = null;
-  const timers: Record<string, ReturnType<typeof setTimeout>> = {};
+  type EstadoGuardado = "" | "guardando" | "guardado" | "error";
+  // Lo que aún no está en disco, por id: con su temporizador, o parado si falló.
+  const pendientes = new Map<string, { timer?: ReturnType<typeof setTimeout>; enviar: () => Promise<void> }>();
+  let enCurso = 0;
 
   function guardar(id: string, valor: string, inmediato = false) {
     respuestas[id] = valor;
-    clearTimeout(timers[id]);
-    const f = () => api.guardarRespuesta(dia, id, valor, extra);
-    inmediato ? f() : (timers[id] = setTimeout(f, 400));
+    clearTimeout(pendientes.get(id)?.timer);
+    // El día se fija ahora: al cambiar de día, lo pendiente sigue siendo de este.
+    const [d, x] = [dia, extra];
+    const p = {
+      timer: undefined as ReturnType<typeof setTimeout> | undefined,
+      enviar: async () => {
+        clearTimeout(p.timer);
+        enCurso++;
+        let fallo = false;
+        try {
+          await api.guardarRespuesta(d, id, valor, x);
+          if (pendientes.get(id) === p) pendientes.delete(id);
+        } catch {
+          fallo = true;
+        }
+        enCurso--;
+        if (fallo) guardado = "error";
+        else if (!pendientes.size && !enCurso) guardado = "guardado";
+      },
+    };
+    pendientes.set(id, p);
+    guardado = "guardando";
+    if (inmediato) p.enviar();
+    else p.timer = setTimeout(p.enviar, 400);
   }
 
-  function letra(ch: string) {
-    if (!ultimo) return;
-    ultimo.setRangeText(ch, ultimo.selectionStart ?? 0, ultimo.selectionEnd ?? 0, "end");
-    ultimo.dispatchEvent(new Event("input", { bubbles: true }));
-    ultimo.focus();
+  /** Guarda ya lo que esté esperando; también sirve para reintentar lo que falló. */
+  export function guardarTodo() {
+    // Tras salir y volver a este paso ya no se sabe cuáles fallaron: se guardan todas.
+    if (guardado === "error" && !pendientes.size) for (const [id, v] of Object.entries(respuestas)) guardar(id, v);
+    return Promise.all([...pendientes.values()].map((p) => p.enviar()));
+  }
+  onDestroy(guardarTodo);
+
+  let raiz: HTMLElement | undefined = $state();
+
+  /** Intro pasa al campo siguiente y Mayús+Intro, al anterior. Cada grupo de opciones cuenta como un campo. */
+  function alTeclear(e: KeyboardEvent) {
+    const el = e.target as HTMLInputElement;
+    if (e.key !== "Enter" || e.isComposing || el.tagName !== "INPUT" || !raiz) return;
+    e.preventDefault();
+    const campos = [...raiz.querySelectorAll<HTMLInputElement | HTMLSelectElement>("input, select")].filter((c) => {
+      if (c.type !== "radio") return true;
+      const grupo = [...raiz!.querySelectorAll<HTMLInputElement>(`input[name="${CSS.escape(c.name)}"]`)];
+      return c === (grupo.find((g) => g.checked) ?? grupo[0]);
+    });
+    const i = campos.findIndex((c) => c === el || (el.type === "radio" && c.name === el.name));
+    campos[i + (e.shiftKey ? -1 : 1)]?.focus();
   }
 
   // Transformación: lo escrito en cada hueco, por id. La frase entera va a `respuestas`.
@@ -59,11 +102,9 @@
   }
 </script>
 
-<div class="teclado" aria-label="Letras turcas">
-  {#each "çğıöşüÇĞİÖŞÜ".split("") as ch}
-    <button type="button" class="btn" onmousedown={(e) => (e.preventDefault(), letra(ch))}>{ch}</button>
-  {/each}
-</div>
+<!-- svelte-ignore a11y_no_static_element_interactions -->
+<div class="hoja" bind:this={raiz} onkeydown={alTeclear} onfocusout={() => guardado === "guardando" && guardarTodo()}>
+<div class="fijo"><Teclado {raiz} /></div>
 
 {#each bloques as b}
   {@const conTexto = b.bloque === "comprension" && parrafos.length > 0}
@@ -79,8 +120,7 @@
         {#each t.verbos as [verbo, items]}
           <span class="verbo">{verbo}</span>
           {#each items as it}
-            <input lang={curso.lang} spellcheck="false" autocomplete="off" aria-label={it.enunciado} value={respuestas[it.id] ?? ""}
-              onfocus={(e) => (ultimo = e.currentTarget)} oninput={(e) => guardar(it.id, e.currentTarget.value)} />
+            <input lang={curso.lang} spellcheck="false" autocomplete="off" aria-label={it.enunciado} value={respuestas[it.id] ?? ""} oninput={(e) => guardar(it.id, e.currentTarget.value)} />
           {/each}
         {/each}
       </div>
@@ -126,15 +166,14 @@
               <div class="frase" lang={curso.lang}>
                 {#each h.fijos as fijo, i}{fijo}{#if i < h.pistas.length}<input class="hueco" lang={curso.lang} spellcheck="false" autocomplete="off"
                       size={Math.max(h.pistas[i].length, 5) + 2} placeholder={h.pistas[i]} aria-label="Hueco {i + 1}: {h.pistas[i]}"
-                      value={vals[i] ?? ""} onfocus={(e) => (ultimo = e.currentTarget)}
+                      value={vals[i] ?? ""}
                       oninput={(e) => escribirHueco(it, h, i, e.currentTarget.value)} />{/if}{/each}
               </div>
             </div>
           {:else}
           <label class="item">
             <span class="q">{it.enunciado}</span>
-            <input lang={curso.lang} spellcheck="false" autocomplete="off" value={respuestas[it.id] ?? ""}
-              onfocus={(e) => (ultimo = e.currentTarget)} oninput={(e) => guardar(it.id, e.currentTarget.value)} />
+            <input lang={curso.lang} spellcheck="false" autocomplete="off" value={respuestas[it.id] ?? ""} oninput={(e) => guardar(it.id, e.currentTarget.value)} />
           </label>
           {/if}
         {/each}
@@ -149,13 +188,15 @@
     {/if}
   </section>
 {/each}
+</div>
 
 <style>
-  .teclado { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 14px; position: sticky; top: var(--pasos, 0px); z-index: 3; background: var(--bg); padding: 8px 0; }
-  .teclado .btn { padding: 4px 10px; font-family: var(--read); }
+  .fijo { margin-bottom: 14px; position: sticky; top: var(--pasos, 0px); z-index: 3; background: var(--bg); }
+  /* Que el campo con el foco no quede debajo de las letras ni de la barra de abajo. */
+  .hoja input, .hoja select { scroll-margin: calc(var(--pasos, 0px) + 80px) 0 110px; }
   .bloque { margin-bottom: 16px; max-width: 900px; }
   .bloque.con-texto { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 28px; align-items: start; }
-  .texto { position: sticky; top: calc(var(--pasos, 0px) + 60px); max-height: calc(100vh - var(--pasos, 0px) - 80px); overflow: auto; border-left: 1px solid var(--line); padding-left: 24px; font: 16px/1.7 var(--read); color: var(--ink); }
+  .texto { position: sticky; top: calc(var(--pasos, 0px) + 60px); max-height: calc(100vh - var(--pasos, 0px) - 80px); overflow: auto; border-left: 1px solid var(--line); padding-left: 24px; font: calc(var(--lectura, 20px) * .8)/1.7 var(--read); color: var(--ink); }
   .texto h4 { font: 600 12px var(--ui); color: var(--muted); margin: 0 0 8px; }
   .texto p { margin: 0 0 .9em; }
   .bloque h3 { font-size: 16px; color: var(--ink); margin-bottom: 4px; }
@@ -178,7 +219,14 @@
   .opts { display: flex; gap: 8px; flex-wrap: wrap; }
   .opts label { border: 1px solid var(--line); border-radius: 8px; padding: 5px 12px; cursor: pointer; font-size: 14px; }
   .opts label.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 600; }
+  .opts label:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
   .opts input { position: absolute; opacity: 0; width: 0; }
   .cierre { display: grid; grid-template-columns: 200px 1fr; gap: 16px; }
+  @media (max-width: 860px) {
+    .items { grid-template-columns: minmax(0, 1fr); }
+    .bloque.con-texto { grid-template-columns: minmax(0, 1fr); }
+    .texto { position: static; max-height: none; border-left: 0; padding-left: 0; }
+    .paradigma { overflow-x: auto; }
+  }
   .cierre label { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); }
 </style>

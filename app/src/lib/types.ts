@@ -58,6 +58,9 @@ export interface DiaResumen {
   frases?: number | null;
   portada?: string | null;
   nota?: number | null;
+  /** Respuestas escritas y total de la hoja. */
+  hechas?: number;
+  total?: number;
 }
 
 /** correccion-dia-NN.json (docs/formato-json.md §3). */

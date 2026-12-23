@@ -114,6 +114,13 @@ async function correccionNavegador(n: number, extra?: number | null): Promise<{ 
   return null;
 }
 
+/** Navegador: lo mismo que list_dias en Rust. */
+function contarHechas(d: Dia, extra?: number | null) {
+  const r = ls.get<Record<string, string>>(`ta-resp-${claveDia(d.dia, extra)}`, {});
+  const ids = d.ejercicios.flatMap((b) => b.items.map((i) => i.id));
+  return { hechas: ids.filter((id) => r[id]?.trim()).length, total: ids.length };
+}
+
 function sinSoluciones(d: Dia): Dia {
   for (const b of d.ejercicios) for (const it of b.items as unknown as Record<string, unknown>[]) {
     delete it.respuesta;
@@ -189,7 +196,7 @@ export const api = {
     const v = await Promise.all(nums.map((n) => getJSON<Dia>(`dias/${n}/dia.json`)));
     const notas = await Promise.all(v.map(async (d, i) => (await correccionNavegador(d.dia, extras[i]))?.c.nota ?? null));
     return v
-      .map((d, i) => ({ ...d, extra: extras[i], portada: d.historia.find((b) => b.tipo === "imagen")?.src ?? null, nota: notas[i] }) as DiaResumen)
+      .map((d, i) => ({ ...d, extra: extras[i], portada: d.historia.find((b) => b.tipo === "imagen")?.src ?? null, nota: notas[i], ...contarHechas(d, extras[i]) }) as DiaResumen)
       .sort((a, b) => b.dia - a.dia || (b.extra ?? 0) - (a.extra ?? 0));
   },
 

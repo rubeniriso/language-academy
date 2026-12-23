@@ -43,6 +43,10 @@ Tu progreso (palabras dominadas, respuestas, repaso, eventos) va en SQLite dentr
 
 Para abrir directamente una carpeta sin pasar por la biblioteca (desarrollo): `LANGUAGE_ACADEMY_CURSO=/ruta/a/la/academia npm run tauri dev`.
 
+## Atajos y tamaño
+
+`Ctrl+?` enseña todos los atajos, `Ctrl+,` abre Ajustes y `Ctrl` con `+`, `−` o `0` cambia el tamaño de la app. En **Ajustes** se eligen el tamaño de la letra de las historias y tu nombre para el saludo; los dos se guardan en el equipo.
+
 ## Empaquetar
 
 ```sh

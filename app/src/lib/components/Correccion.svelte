@@ -1,8 +1,11 @@
 <script lang="ts">
   import { curso } from "#lib/curso.svelte.ts";
   // Paso «Corrección» con la hoja corregida: nota, fallos primero y aciertos plegados (docs/formato-json.md §3).
-  import { api } from "#lib/api.ts";
+  import { api, etiquetaDia } from "#lib/api.ts";
   import { diferencia, type Trozo } from "#lib/diferencia.ts";
+  import { avisos } from "#lib/avisos.svelte.ts";
+  import Reintento from "#lib/components/Reintento.svelte";
+  import Teclado from "#lib/components/Teclado.svelte";
   import type { Dia, DiaCorregido, Item } from "#lib/types.ts";
   import ImportarCorreccion from "#lib/components/ImportarCorreccion.svelte";
 
@@ -16,9 +19,18 @@
 
   let importando = $state(false);
 
+  // Fallos que se están volviendo a intentar: la forma buena y la explicación quedan tapadas.
+  let intentando = $state<Record<string, boolean>>({});
+  let zonaFallos: HTMLElement | undefined = $state();
+
   async function quitar() {
-    await api.borrarCorreccion(dia.dia, extra);
+    const [n, x, copia] = [dia.dia, extra, JSON.stringify(corr.correccion)];
+    await api.borrarCorreccion(n, x);
     oncambio();
+    avisos.mostrar(`Corrección del día ${etiquetaDia({ dia: n, extra: x })} quitada.`, async () => {
+      await api.importarCorreccion(copia, n, x);
+      oncambio();
+    });
   }
 
   function texto(it: Item, v: unknown): string {
@@ -48,6 +60,7 @@
       .map((b) => ({ ...b, bien: b.items.filter((i) => i.r.ok), ...tabla(b.items.filter((i) => i.r.ok)) })),
   );
   const fallos = $derived(bloques.flatMap((b) => b.items.filter((i) => !i.r.ok)));
+  const alguno = $derived(fallos.some((f) => intentando[f.it.id]));
   const corregidas = $derived(bloques.reduce((s, b) => s + b.items.length, 0));
 
   /** Los paradigmas («kalkmak · ben») se enseñan en columnas, una por verbo. */
@@ -89,17 +102,28 @@
   </div>
 
   {#if fallos.length}
-    <section class="card" data-zona="Tus fallos">
-      <h2>{fallos.length === 1 ? "Tu fallo" : `Tus ${fallos.length} fallos`}</h2>
+    <section class="card" data-zona="Tus fallos" bind:this={zonaFallos}>
+      <div class="cabfallos">
+        <h2>{fallos.length === 1 ? "Tu fallo" : `Tus ${fallos.length} fallos`}</h2>
+        {#if fallos.length > 1 && !fallos.every((f) => intentando[f.it.id])}
+          <button class="btn" onclick={() => (intentando = Object.fromEntries(fallos.map((f) => [f.it.id, true])))}>Volver a intentarlos todos</button>
+        {/if}
+      </div>
+      {#if alguno}<div class="letras"><Teclado raiz={zonaFallos} /></div>{/if}
       {#each fallos as f (f.it.id)}
         <article>
           <div class="cab"><span>{f.it.enunciado}</span>{#if f.r.tipo_error}<span class="tipo">{f.r.tipo_error}</span>{/if}</div>
+          {#if intentando[f.it.id]}
+            <Reintento item={f.it} correcta={f.buena} ondescubrir={() => (intentando[f.it.id] = false)} />
+          {:else}
           <div class="cambio" lang={curso.lang}>
             <span class="tuya">{@render marcado(f.mal, "mal")}</span>
             <span class="flecha" aria-label="corregido">→</span>
             <span class="buena">{@render marcado(f.bien, "bien")}</span>
           </div>
           {#if f.explicacion}<p class="expl">{f.explicacion}</p>{/if}
+          <div><button class="btn otra" aria-label="Volver a intentarlo: {f.it.enunciado}" onclick={() => (intentando[f.it.id] = true)}>Volver a intentarlo</button></div>
+          {/if}
         </article>
       {/each}
     </section>
@@ -153,6 +177,10 @@
   .mapa b { color: var(--ink); }
   .card { padding: 0; }
   h2 { font-size: 16px; margin: 0; padding: 16px 20px 12px; }
+  .cabfallos { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 0 12px; padding-right: 20px; }
+  .cabfallos .btn, .otra { padding: 5px 12px; font-size: 13px; }
+  .otra { margin-top: 4px; }
+  .letras { padding: 0 20px 8px; }
   article { padding: 18px 20px; border-top: 1px solid var(--line); display: grid; gap: 6px; }
   .cab { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; color: var(--muted); font-size: 13px; }
   .tipo { background: var(--surface-2); color: var(--ink-2); border-radius: 99px; padding: 2px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }

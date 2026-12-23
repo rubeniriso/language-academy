@@ -21,6 +21,16 @@ class CursoActual {
   get origen() {
     return this.datos.origen.nombre;
   }
+  /** Carpeta de la academia (es-tr): separa lo que cada una guarda en localStorage. */
+  get clave() {
+    return `${this.datos.origen.codigo}-${this.datos.objetivo.codigo}`;
+  }
+  /** Nombre de quien estudia, para el saludo. Se pone en Ajustes. */
+  alumno = $state("");
+  fijarAlumno(nombre: string) {
+    this.alumno = nombre.trim();
+    localStorage.setItem(`ta-alumno-${this.clave}`, this.alumno);
+  }
   get siglas() {
     return this.datos.siglas ?? this.datos.nombre.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
   }
@@ -34,6 +44,7 @@ class CursoActual {
       if (api.enTauri) nombre = await import("@tauri-apps/api/app").then((m) => m.getName()).catch(() => nombre);
       this.datos = { ...CURSO_POR_DEFECTO, nombre };
     }
+    this.alumno = localStorage.getItem(`ta-alumno-${this.clave}`) ?? "";
     fijarIdioma(this.datos);
     document.title = this.datos.nombre;
   }

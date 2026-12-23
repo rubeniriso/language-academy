@@ -26,5 +26,6 @@
   .tip { position: absolute; left: 50%; bottom: calc(100% + 8px); transform: translateX(-50%); background: var(--tip-bg); color: var(--tip-ink); font-family: var(--ui); font-size: 13px; line-height: 1.35; padding: 7px 10px; border-radius: 8px; white-space: nowrap; pointer-events: none; opacity: 0; transition: opacity .1s .15s; z-index: 5; font-style: normal; -webkit-user-select: none; user-select: none; text-decoration: none; }
   .tip small { display: block; opacity: .7; font-size: 11px; }
   .w:hover .tip, .w:focus-visible .tip { opacity: 1; }
+  @media (max-width: 860px) { .tip { white-space: normal; width: max-content; max-width: 200px; } }
   :global(body.popping) .tip { opacity: 0 !important; }
 </style>

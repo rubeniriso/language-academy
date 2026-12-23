@@ -1,7 +1,7 @@
 <script lang="ts">
   import { curso } from "#lib/curso.svelte.ts";
   import { page } from "$app/state";
-  import { onDestroy } from "svelte";
+  import { onDestroy, tick } from "svelte";
   import { api } from "#lib/api.ts";
   import { dominadas } from "#lib/dominadas.svelte.ts";
   import { repaso, tarjetaDe } from "#lib/repaso.svelte.ts";
@@ -35,7 +35,10 @@
   // Sin Claude Code en el equipo no hay panel: la hoja se corrige fuera y se importa.
   let conClaude = $state<boolean | null>(api.enTauri ? null : false);
   if (api.enTauri) api.claude().then((c) => (conClaude = c.instalado)).catch(() => (conClaude = false));
-  let pop = $state<{ t: Token; x: number; y: number } | null>(null);
+  let pop = $state<{ t: Token; x: number; y: number; el: HTMLElement } | null>(null);
+  let ficha: HTMLElement | undefined = $state();
+  let hoja: Ejercicios | undefined = $state();
+  let guardado = $state<"" | "guardando" | "guardado" | "error">("");
 
   // Minutos por sección, para tiempos_min del JSON exportado.
   let tiempos: Record<string, number> = {};
@@ -54,6 +57,8 @@
     guia = [];
     corr = null;
     error = "";
+    aviso = "";
+    guardado = "";
     if (!Number.isInteger(num) || num < 1) {
       error = `Día no válido: ${param}`;
       return;
@@ -64,14 +69,25 @@
       .then(([d, r]) => {
         dia = d;
         respuestas = r;
-        cargarCorreccion(num, extra, true);
         if (Object.keys(r).length) leido = true;
+        paso = pasoGuardado(d, r);
+        cargarCorreccion(num, extra, true);
         Promise.all((d.guia ?? []).map((id) => api.tema(id))).then((g) => (guia = g));
         for (const b of d.historia)
           if (b.tipo === "imagen") api.imagen(num, b.src, extra).then((u) => (imagenes[b.src] = u));
       })
       .catch((e) => (error = String(e)));
   });
+
+  const clavePaso = () => `ta-paso-${curso.clave}-${etiqueta}`;
+  /** Donde se dejó el día. Sin nada guardado, los ejercicios si ya hay respuestas. */
+  function pasoGuardado(d: Dia, r: Record<string, string>): Paso {
+    const p = localStorage.getItem(clavePaso());
+    if (p === "historia" || p === "intro" || p === "correccion") return p;
+    if (p === "guia" && d.guia?.length) return p;
+    if (p === "ejercicios" && leido) return p;
+    return Object.values(r).some((v) => v.trim()) ? "ejercicios" : "intro";
+  }
 
   function cargarCorreccion(num = partes.dia, extra = partes.extra, abrir = false) {
     api.correccion(num, extra)
@@ -95,6 +111,7 @@
   function ir(p: Paso) {
     anotarTiempo();
     paso = p;
+    localStorage.setItem(clavePaso(), p);
     cerrarPop();
     scrollTo(0, 0);
   }
@@ -105,18 +122,38 @@
     ir(dia?.guia?.length ? "guia" : "ejercicios");
   }
 
-  function abrirPop(t: Token, el: HTMLElement) {
+  async function abrirPop(t: Token, el: HTMLElement) {
     const r = el.getBoundingClientRect();
-    pop = { t, x: Math.min(r.left + scrollX, innerWidth - 280), y: r.bottom + scrollY + 8 };
+    pop = { t, el, x: Math.max(8, Math.min(r.left, innerWidth - 280)) + scrollX, y: r.bottom + scrollY + 8 };
     document.body.classList.add("popping");
     api.evento("palabra_clic", partes.dia, { lema: t.lema, forma: t.t, extra: partes.extra });
+    await tick();
+    if (!ficha || pop?.el !== el) return;
+    // Si debajo no cabe, encima de la palabra; si tampoco, pegada al borde de la ventana.
+    const alto = ficha.offsetHeight;
+    if (r.bottom + 8 + alto > innerHeight) pop.y = scrollY + (r.top - 8 - alto >= 8 ? r.top - 8 - alto : Math.max(8, innerHeight - alto - 8));
+    ficha.focus({ preventScroll: true });
   }
-  function cerrarPop() {
+  /** Con `volver`, el foco regresa a la palabra. */
+  function cerrarPop(volver = false) {
+    const el = pop?.el;
     pop = null;
     document.body.classList.remove("popping");
+    if (volver && el?.isConnected) el.focus({ preventScroll: true });
+  }
+  /** Al salir con Tab de la ficha, se sigue por la palabra de la que salió. */
+  function tabEnFicha(e: KeyboardEvent) {
+    if (e.key !== "Tab" || !ficha) return;
+    const b = [...ficha.querySelectorAll<HTMLButtonElement>("button:not(:disabled)")];
+    const a = document.activeElement;
+    if (e.shiftKey ? a === ficha || a === b[0] : a === b.at(-1)) {
+      e.preventDefault();
+      cerrarPop(true);
+    }
   }
 
   const vocab = $derived(dia ? [...dia.vocabulario].sort((a, b) => comparar(a.lema, b.lema)) : []);
+  const titVocab = $derived(curso.lang === "tr" ? "Kelimeler" : "Palabras");
   const porAprender = $derived(vocab.filter((v) => !dominadas.tiene(v.lema)).length);
   const glosa = $derived(new Map(vocab.map((v) => [v.lema, v.es])));
 
@@ -125,9 +162,10 @@
     return Object.fromEntries(Object.entries(tiempos).map(([k, ms]) => [k, Math.round(ms / 60000)]));
   }
   /** El respuestas-dia-NN.json de ahora, para dárselo a Claude desde la app. */
-  const jsonRespuestas = () => api.exportar(partes.dia, minutos(), [...dominadas.nuevas], undefined, partes.extra);
+  const jsonRespuestas = async () => (await hoja?.guardarTodo(), api.exportar(partes.dia, minutos(), [...dominadas.nuevas], undefined, partes.extra));
 
   async function exportar() {
+    await hoja?.guardarTodo();
     const mins = minutos();
     const nombre = `respuestas-dia-${partes.extra ? `${String(partes.dia).padStart(2, "0")}-${partes.extra}` : String(partes.dia).padStart(2, "0")}.json`;
     try {
@@ -164,7 +202,7 @@
   const total = $derived(dia ? dia.ejercicios.reduce((s, b) => s + b.items.length, 0) : 0);
 </script>
 
-<svelte:window onclick={(e) => pop && !(e.target as HTMLElement).closest(".pop, .w") && cerrarPop()} onkeydown={(e) => e.key === "Escape" && cerrarPop()} />
+<svelte:window onclick={(e) => pop && !(e.target as HTMLElement).closest(".pop, .w") && cerrarPop()} onkeydown={(e) => e.key === "Escape" && pop && cerrarPop(true)} />
 
 {#if error}
   <p class="error">{error}</p>
@@ -214,15 +252,15 @@
           <button class="btn primary" onclick={terminarHistoria}>He terminado la historia → {dia.guia?.length ? "guía" : "ejercicios"}</button>
         </div>
       </div>
-      <aside class="card vocab" data-zona="Kelimeler">
-        <h3>Kelimeler · {porAprender} por aprender</h3>
+      <aside class="card vocab" data-zona={titVocab}>
+        <h3><span lang={curso.lang === "tr" ? "tr" : undefined}>{titVocab}</span> · {porAprender} por aprender</h3>
         <p class="note" style="margin:0 0 8px">Marca las que ya dominas. Dejan de subrayarse y no saldrán en las listas de días siguientes. Con <b>+</b> van al repaso.</p>
         <button class="btn todo" disabled={!sinRepasar.length} onclick={repasarTodo}>
           {sinRepasar.length ? `Añadir todo el vocabulario al repaso · ${sinRepasar.length}` : "Todo el vocabulario está en el repaso"}
         </button>
         {#each vocab as v (v.lema)}
           <div class="row" class:mastered={dominadas.tiene(v.lema)}>
-            <div><b>{v.lema}</b><span>{v.es}</span></div>
+            <div><b lang={curso.lang}>{v.lema}</b><span>{v.es}</span></div>
             <button class="mas" class:on={repaso.tiene(v.lema)} disabled={repaso.tiene(v.lema)} title={repaso.tiene(v.lema) ? "Ya está en el repaso" : "Añadir al repaso"} aria-label="{repaso.tiene(v.lema) ? 'En el repaso' : 'Añadir al repaso'}: {v.lema}" onclick={() => repasar(v.lema, v.es)}>{repaso.tiene(v.lema) ? "✓" : "+"}</button>
             <button class="toggle" class:on={dominadas.tiene(v.lema)} aria-pressed={dominadas.tiene(v.lema)} aria-label="Dominada: {v.lema}" onclick={() => dominadas.toggle(v.lema, partes.dia)}><span class="switch"></span></button>
           </div>
@@ -265,8 +303,12 @@
     </div>
   {:else}
     <div class="ex" data-zona="Ejercicios">
-      <Ejercicios dia={partes.dia} extra={partes.extra} bloques={dia.ejercicios} historia={dia.historia} bind:respuestas />
+      <Ejercicios dia={partes.dia} extra={partes.extra} bloques={dia.ejercicios} historia={dia.historia} bind:respuestas bind:guardado bind:this={hoja} />
       <div class="actions">
+        {#if guardado === "error"}
+          <p class="fallo" role="alert">Hay respuestas sin guardar. No cierres la app. <button class="btn" onclick={() => hoja?.guardarTodo()}>Reintentar</button></p>
+        {/if}
+        {#if aviso}<p class="note aviso" role="status">{aviso}</p>{/if}
         {#if api.enTauri}
           <button class="btn primary" onclick={() => ir("correccion")}>Enviar a Claude →</button>
           <button class="btn" onclick={exportar}>⇩ Exportar respuestas (.json)</button>
@@ -274,20 +316,20 @@
           <button class="btn primary" onclick={exportar}>⇩ Exportar respuestas (.json)</button>
         {/if}
         <button class="btn" onclick={copiar}>Copiar JSON</button>
-        <span class="sub" style="margin:0">{rellenas} de {total} rellenas</span>
+        <span class="sub" style="margin:0">{rellenas} de {total} rellenas{guardado === "guardando" ? " · Guardando…" : guardado === "guardado" ? " · Guardado" : ""}</span>
       </div>
-      {#if aviso}<p class="note">{aviso}</p>{/if}
     </div>
   {/if}
 {/if}
 
 {#if pop && pop.t.lema}
   {@const l = pop.t.lema}
-  <div class="pop" style="left:{pop.x}px; top:{pop.y}px" role="dialog" aria-label={l}>
-    <div class="lemma">{l}</div>
+  <!-- svelte-ignore a11y_interactive_supports_focus -->
+  <div class="pop" bind:this={ficha} tabindex="-1" onkeydown={tabEnFicha} style="left:{pop.x}px; top:{pop.y}px" role="dialog" aria-label={l}>
+    <div class="lemma" lang={curso.lang}>{l}</div>
     <div class="gram">{glosa.get(l) ?? pop.t.es}{pop.t.gram ? ` · aquí: ${pop.t.es} (${pop.t.gram})` : ""}</div>
     <button class="toggle" class:on={dominadas.tiene(l)} aria-pressed={dominadas.tiene(l)} onclick={() => dominadas.toggle(l, partes.dia)}><span class="switch"></span>Ya la domino</button>
-    <button class="btn repasar" disabled={repaso.tiene(l)} onclick={() => repasar(l, glosa.get(l))}>{repaso.tiene(l) ? "✓ En el repaso" : "+ Repasar"}</button>
+    <button class="btn repasar" disabled={repaso.tiene(l)} onclick={() => repasar(l, glosa.get(l)).then(() => ficha?.focus({ preventScroll: true }))}>{repaso.tiene(l) ? "✓ En el repaso" : "+ Repasar"}</button>
     <p class="note" style="margin:10px 0 0">
       {dominadas.tiene(l) ? "En tu diccionario. No se subraya ni sale en próximas listas." : glosa.has(l) ? "Está en la lista de vocabulario de hoy." : "No está en la lista de hoy."}
     </p>
@@ -304,7 +346,7 @@
   .intro { font-family: var(--read); font-size: 18px; line-height: 1.7; max-width: 70ch; }
   .intro em { font-style: normal; font-weight: 600; color: var(--accent); }
   .reading { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 28px; align-items: start; }
-  .story { font-family: var(--read); font-size: 20px; line-height: 1.75; max-width: 68ch; }
+  .story { font-family: var(--read); font-size: var(--lectura, 20px); line-height: 1.75; max-width: 68ch; }
   .story p { margin: 0 0 1.1em; }
   .story figure { margin: 8px 0 22px; }
   .story img, .img-ph { width: 100%; max-height: 300px; height: 300px; object-fit: cover; border-radius: 12px; background: var(--surface-2); display: block; }
@@ -323,6 +365,7 @@
   .row span { color: var(--muted); display: block; font-size: 13px; }
   .row.mastered b { text-decoration: line-through; color: var(--muted); }
   .pop { position: absolute; z-index: 20; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 30px rgba(0,0,0,.18); padding: 12px 14px; width: 260px; font-size: 14px; }
+  .pop:focus { outline: none; }
   .lemma { font-family: var(--read); font-size: 20px; font-weight: 600; }
   .gram { color: var(--muted); font-size: 12px; margin: 2px 0 10px; }
   .ex { max-width: 1160px; }
@@ -340,5 +383,11 @@
   .indice a:hover { border-color: var(--accent); }
   .tema { margin-bottom: 16px; scroll-margin-top: calc(var(--pasos, 0px) + 12px); }
   .tema h2 { font-family: var(--read); font-size: 24px; margin: 0 0 6px; }
-  .actions { display: flex; gap: 10px; align-items: center; position: sticky; bottom: 0; background: var(--bg); padding: 14px 0; border-top: 1px solid var(--line); margin-top: 20px; }
+  .actions { display: flex; flex-wrap: wrap; z-index: 3; gap: 10px; align-items: center; position: sticky; bottom: 0; background: var(--bg); padding: 14px 0; border-top: 1px solid var(--line); margin-top: 20px; }
+  .actions .aviso, .fallo { flex-basis: 100%; margin: 0; }
+  .fallo { color: var(--bad); font-weight: 600; }
+  @media (max-width: 860px) {
+    .reading { grid-template-columns: minmax(0, 1fr); }
+    .vocab { position: static; max-height: none; }
+  }
 </style>

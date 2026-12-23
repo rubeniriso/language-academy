@@ -302,8 +302,15 @@ fn list_dias(app: State<App>) -> R<Vec<repo::DiaResumen>> {
     let mut v = repo::listar_dias(&r)?;
     for d in &mut v {
         d.nota = correccion(&app, &r, d.dia, d.extra)?.and_then(|(c, _)| c["nota"].as_f64());
+        let resp = app.db.lock().unwrap().respuestas(repo::clave_dia(d.dia, d.extra)).map_err(err)?;
+        d.hechas = contar_hechas(&d.ejercicios, &resp);
     }
     Ok(v)
+}
+
+/// Cuántos ejercicios de la hoja tienen algo escrito.
+fn contar_hechas(ejercicios: &[String], respuestas: &BTreeMap<String, String>) -> usize {
+    ejercicios.iter().filter(|id| respuestas.get(*id).is_some_and(|v| !v.trim().is_empty())).count()
 }
 
 /// La importada en la app manda sobre la del repositorio. Devuelve también de dónde viene.
@@ -712,4 +719,16 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error al arrancar Language Academy");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn cuenta_solo_respuestas_escritas_de_la_hoja() {
+        let ids = ["a", "b", "c"].map(String::from);
+        let r = BTreeMap::from([("a", "evde"), ("b", "  "), ("vieja", "x")].map(|(k, v)| (k.to_string(), v.to_string())));
+        assert_eq!(contar_hechas(&ids, &r), 1);
+    }
 }

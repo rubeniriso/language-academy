@@ -4,6 +4,7 @@
   import { onDestroy, onMount } from "svelte";
   import { api } from "#lib/api.ts";
   import { dominadas } from "#lib/dominadas.svelte.ts";
+  import { avisos } from "#lib/avisos.svelte.ts";
   import { repaso } from "#lib/repaso.svelte.ts";
   import { formatoEspera, type Cola, type Resumen } from "#lib/srs.ts";
 
@@ -12,6 +13,9 @@
   let girada = $state(false);
   let error = $state("");
   let ocupado = false;
+  let viva = true;
+  /** Palabra marcada como dominada justo antes: Ctrl+Z la devuelve al repaso. */
+  let dominada = $state<string | null>(null);
   let desde = 0;
   let espera: ReturnType<typeof setTimeout> | undefined;
   let ahora = $state(Date.now());
@@ -29,6 +33,7 @@
   });
 
   onDestroy(() => {
+    viva = false;
     clearTimeout(espera);
     clearInterval(reloj);
   });
@@ -47,7 +52,7 @@
     if (p) repaso.pendientes = p.nuevas + p.aprendiendo + p.repaso;
     // Si solo quedan tarjetas en aprendizaje para más tarde, volver a mirar cuando entren en el adelanto.
     clearTimeout(espera);
-    if (cola && !cola.tarjeta && cola.proxima) {
+    if (viva && cola && !cola.tarjeta && cola.proxima) {
       const ms = (cola.proxima - repaso.opciones.adelanto) * 1000 - Date.now();
       espera = setTimeout(() => cargar(), Math.max(ms, 1000));
     }
@@ -57,6 +62,7 @@
     const t = cola?.tarjeta;
     if (!t || !girada || ocupado) return;
     ocupado = true;
+    dominada = null;
     try {
       await cargar(api.srs.responder(t.id, boton, repaso.reloj(), Date.now() - desde));
     } finally {
@@ -65,9 +71,10 @@
   }
 
   async function deshacer() {
-    if (!cola?.hay_deshacer || ocupado) return;
+    if ((!dominada && !cola?.hay_deshacer) || ocupado) return;
     ocupado = true;
     try {
+      if (dominada) return await devolver(dominada);
       await cargar(api.srs.deshacer(repaso.reloj()));
     } finally {
       ocupado = false;
@@ -80,7 +87,7 @@
   }
 
   function teclado(e: KeyboardEvent) {
-    if (enEdicion(e.target) || e.altKey || e.metaKey) return;
+    if ((e.target as Element | null)?.closest?.("dialog, .aviso-breve") || enEdicion(e.target) || e.altKey || e.metaKey) return;
     if (e.ctrlKey) {
       if (e.key.toLowerCase() === "z" && !e.shiftKey) {
         e.preventDefault();
@@ -102,8 +109,18 @@
   }
 
   async function dominar(lema: string) {
+    if (dominadas.tiene(lema)) return;
     await dominadas.toggle(lema);
+    dominada = lema;
+    avisos.mostrar(`«${lema}» está dominada y sale del repaso.`, () => devolver(lema));
     await cargar();
+  }
+
+  async function devolver(lema: string) {
+    if (dominada === lema) dominada = null;
+    avisos.cerrar();
+    if (dominadas.tiene(lema)) await dominadas.toggle(lema);
+    if (viva) await cargar();
   }
 
   /** La frase de la historia con la forma marcada. */
@@ -194,8 +211,8 @@
       </div>
     {/if}
 
-    {#if cola?.hay_deshacer}
-      <button class="deshacer" onclick={deshacer}>Deshacer la última respuesta <kbd>Ctrl</kbd>+<kbd>Z</kbd></button>
+    {#if dominada || cola?.hay_deshacer}
+      <button class="deshacer" onclick={deshacer}>{dominada ? `Devolver «${dominada}» al repaso` : "Deshacer la última respuesta"} <kbd>Ctrl</kbd>+<kbd>Z</kbd></button>
     {/if}
   </section>
 
@@ -232,7 +249,6 @@
 <style>
   .toolbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
   .toolbar .sub { max-width: 68ch; }
-  kbd { font-family: var(--ui); font-size: 11px; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; background: var(--surface); color: var(--ink-2); }
   .cuenta { display: flex; gap: 12px; font-weight: 700; font-size: 18px; font-variant-numeric: tabular-nums; padding-top: 6px; }
   .c-nueva { color: #2f6fb4; }
   .c-apr { color: var(--bad); }
@@ -253,7 +269,7 @@
   .sang { background: var(--bad-soft); color: var(--bad); }
   .respuestas { display: flex; gap: 12px; justify-content: center; margin: 18px 0 8px; min-height: 64px; align-items: flex-end; }
   .mostrar { padding: 10px 22px; }
-  .mostrar kbd, .resp kbd { background: transparent; color: inherit; border-color: currentColor; opacity: .7; }
+  .mostrar kbd, .resp kbd { background: transparent; color: inherit; border-color: currentColor; }
   .opcion { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .espera { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   .resp { min-width: 120px; justify-content: center; }
@@ -274,4 +290,8 @@
   .fila b { font-family: var(--read); font-weight: 600; }
   .fila span { color: var(--muted); display: block; font-size: 12px; }
   .fila .btn { padding: 4px 10px; font-size: 12px; }
+  @media (max-width: 860px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .lado { position: static; }
+  }
 </style>

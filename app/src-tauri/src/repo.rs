@@ -83,6 +83,12 @@ pub struct DiaResumen {
     pub portada: Option<String>,
     /// Nota de la corrección (0–10), si existe.
     pub nota: Option<f64>,
+    /// Respuestas ya escritas, de `total`. Las cuenta `list_dias` con la base de datos.
+    pub hechas: usize,
+    pub total: usize,
+    /// Ids de los ejercicios, para contar solo las respuestas que siguen en la hoja.
+    #[serde(skip)]
+    pub ejercicios: Vec<String>,
 }
 
 /// Todos los días, del más reciente al más antiguo.
@@ -107,6 +113,13 @@ pub fn listar_dias(repo: &Path) -> Result<Vec<DiaResumen>, String> {
             .and_then(|h| h.iter().find(|b| b["tipo"] == "imagen"))
             .and_then(|b| b["src"].as_str())
             .map(str::to_string);
+        let ejercicios: Vec<String> = j["ejercicios"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .flat_map(|b| b["items"].as_array().into_iter().flatten())
+            .filter_map(|it| it["id"].as_str().map(str::to_string))
+            .collect();
         v.push(DiaResumen {
             dia,
             extra,
@@ -118,6 +131,9 @@ pub fn listar_dias(repo: &Path) -> Result<Vec<DiaResumen>, String> {
             frases: j["frases"].as_i64(),
             portada,
             nota: None,
+            hechas: 0,
+            total: ejercicios.len(),
+            ejercicios,
         });
     }
     v.sort_by(|a, b| b.dia.cmp(&a.dia).then(b.extra.unwrap_or(0).cmp(&a.extra.unwrap_or(0))));
@@ -382,6 +398,7 @@ mod tests {
         assert!(v.windows(2).all(|w| orden(&w[0]) >= orden(&w[1])));
         assert!(v.windows(2).any(|w| orden(&w[0]) > orden(&w[1])));
         assert_eq!(v.last().unwrap().dia, 1);
+        assert!(v.last().unwrap().total > 0);
         assert!(v.iter().any(|d| d.dia == 5 && d.extra == Some(2) && d.titulo == "Ne yeriz"));
         assert!(v.iter().all(|d| !(d.dia == 3 && d.extra == Some(2))));
         assert_eq!(leer_dia(&repo(), 5, Some(2)).unwrap()["titulo"], "Ne yeriz");

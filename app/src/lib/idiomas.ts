@@ -59,3 +59,28 @@ export const idioma = (codigo: string): Idioma | undefined => IDIOMAS.find((i) =
 
 /** Bandera por defecto de un idioma (la misma tabla que biblioteca::bandera en Rust). */
 export const banderaDe = (codigo: string): string => idioma(codigo)?.variantes[0].bandera ?? codigo;
+
+/** Saludo del panel en el idioma que se aprende. */
+const SALUDOS: Record<string, string> = {
+  es: "Hola", en: "Hello", fr: "Bonjour", de: "Hallo", it: "Ciao", pt: "Olá", tr: "Hoş geldin", ja: "こんにちは", ko: "안녕하세요", zh: "你好", ru: "Привет",
+  ar: "مرحبا", nl: "Hallo", sv: "Hej", no: "Hei", da: "Hej", fi: "Hei", pl: "Cześć", uk: "Привіт", cs: "Ahoj", el: "Γεια σου", he: "שלום", hi: "नमस्ते",
+  vi: "Xin chào", id: "Halo", ro: "Bună", hu: "Szia", sw: "Habari", ca: "Hola", ga: "Dia dhuit", cy: "Helo", ht: "Bonjou", la: "Salve",
+};
+export const saludo = (codigo: string): string => SALUDOS[codigo] ?? "Hola";
+
+/** Letras con signo que no cuentan como letras del alfabeto, y por eso no salen de `alfabeto`. */
+const SIGNOS: Record<string, string> = {
+  es: "áéíóúü¿¡", fr: "àâæçéèêëîïôœùûüÿ", it: "àèéìòù", pt: "áâãàçéêíóôõú", ca: "àçèéíïòóúü", de: "äöüß", nl: "éëï", ga: "áéíóú", cy: "âêîôûŵŷ", ht: "èòà",
+  sv: "åäö", no: "æøå", da: "æøå", fi: "äö", pl: "ąćęłńóśźż", cs: "áčďéěíňóřšťúůýž", ro: "ăâîșț", hu: "áéíóöőúüű", vi: "ăâđêôơư",
+};
+
+/**
+ * Letras que no están en un teclado básico, en minúscula y mayúscula: las del alfabeto de la
+ * academia más las que llevan signo. En los idiomas sin alfabeto latino no hay: se escribe con su teclado.
+ */
+export function letrasEspeciales(codigo: string, alfabeto = ""): string[] {
+  if (idioma(codigo)?.latino === false) return [];
+  const todas = [...new Set([...alfabeto, ...(SIGNOS[codigo] ?? "")])];
+  const rara = (c: string) => [...c].length === 1 && !/^[a-z]$/i.test(c);
+  return [...new Set([...todas.filter(rara), ...todas.map((c) => c.toLocaleUpperCase(codigo)).filter(rara)])];
+}

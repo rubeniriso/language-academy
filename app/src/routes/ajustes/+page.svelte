@@ -2,7 +2,9 @@
   import { curso } from "#lib/curso.svelte.ts";
   import { onMount } from "svelte";
   import { api } from "#lib/api.ts";
+  import { saludo } from "#lib/idiomas.ts";
   import { repaso } from "#lib/repaso.svelte.ts";
+  import { TAMANOS, vista } from "#lib/vista.svelte.ts";
   import { OPCIONES_ANKI } from "#lib/srs.ts";
 
   let repo = $state<string | null>(null);
@@ -50,7 +52,22 @@
   <h3>Academia</h3>
   <p><b>{curso.datos.nombre}</b>: aprendes <b>{curso.objetivo}</b> desde el <b>{curso.origen}</b>, de {curso.datos.nivel.inicio} a {curso.datos.nivel.meta}.</p>
   {#if repo}<p class="note">Carpeta: <code>{repo}</code>. Ahí están sus días, su gramática y tu progreso (<code>academia.db</code>).</p>{/if}
+  <label class="nombre">Tu nombre, para el saludo del panel
+    <input value={curso.alumno} autocomplete="off" oninput={(e) => curso.fijarAlumno(e.currentTarget.value)} />
+  </label>
   <a class="btn" href="/biblioteca">Cambiar de academia</a>
+</div>
+
+<div class="card" style="max-width: 720px; margin-bottom: 16px">
+  <h3>Lectura</h3>
+  <fieldset>
+    <legend>Tamaño de la letra de las historias</legend>
+    {#each TAMANOS as t}
+      <label class:on={vista.lectura === t.id}><input type="radio" name="lectura" value={t.id} checked={vista.lectura === t.id} onchange={() => vista.fijarLectura(t.id)} /> {t.nombre}</label>
+    {/each}
+  </fieldset>
+  <p class="muestra" lang={curso.lang}>{saludo(curso.lang)}{curso.alumno ? `, ${curso.alumno}` : ""}</p>
+  {#if api.enTauri}<p class="note">Para agrandar toda la app: <kbd>Ctrl</kbd> + <kbd>+</kbd>, <kbd>Ctrl</kbd> + <kbd>−</kbd> y <kbd>Ctrl</kbd> + <kbd>0</kbd>.</p>{/if}
 </div>
 
 <div class="card" style="max-width: 720px">
@@ -78,6 +95,13 @@
 </div>
 
 <style>
+  .nombre { display: grid; gap: 4px; font-size: 13px; color: var(--ink-2); margin-bottom: 14px; max-width: 280px; }
+  fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+  legend { padding: 0 0 8px; font-size: 13px; color: var(--ink-2); }
+  fieldset label { display: flex; gap: 8px; align-items: center; border: 1px solid var(--line); border-radius: 9px; padding: 8px 12px; cursor: pointer; }
+  fieldset label.on { border-color: var(--accent); background: var(--accent-soft); }
+  fieldset input { flex: none; margin: 0; accent-color: var(--accent); }
+  .muestra { font: var(--lectura, 20px)/1.75 var(--read); margin: 12px 0; }
   .limites { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
   .limites label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--ink-2); }
   .limites input { width: 120px; flex: none; }

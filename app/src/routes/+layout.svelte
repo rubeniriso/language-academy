@@ -1,17 +1,22 @@
 <script lang="ts">
   import "../app.css";
   import { page } from "$app/state";
+  import { goto } from "$app/navigation";
   import { onMount } from "svelte";
   import { dominadas } from "#lib/dominadas.svelte.ts";
   import { repaso } from "#lib/repaso.svelte.ts";
   import { curso } from "#lib/curso.svelte.ts";
   import Buscador from "#lib/components/Buscador.svelte";
   import { instalarCopiaLimpia } from "#lib/copia.ts";
+  import Avisos from "#lib/components/Avisos.svelte";
+  import Atajos from "#lib/components/Atajos.svelte";
+  import { vista } from "#lib/vista.svelte.ts";
   import Bandera from "#lib/components/Bandera.svelte";
   import { banderaDe } from "#lib/idiomas.ts";
 
   let { children } = $props();
   let tema = $state("light");
+  let atajos: Atajos | undefined = $state();
   let principal: HTMLElement | undefined = $state();
 
   const enBiblioteca = $derived(page.url.pathname.startsWith("/biblioteca"));
@@ -19,6 +24,7 @@
 
   onMount(() => {
     tema = document.documentElement.dataset.theme ?? "light";
+    vista.cargar().catch(() => {});
     if (page.url.pathname.startsWith("/biblioteca")) return;
     dominadas.cargar();
     repaso.cargar();
@@ -28,6 +34,15 @@
     const quitarCopia = instalarCopiaLimpia();
     return () => (clearInterval(t), quitarCopia());
   });
+
+  function teclado(e: KeyboardEvent) {
+    if (vista.tecla(e)) return e.preventDefault();
+    if (enBiblioteca || !(e.ctrlKey || e.metaKey) || e.altKey) return;
+    if (e.key === "?") atajos?.abrir();
+    else if (e.key === ",") goto("/ajustes");
+    else return;
+    e.preventDefault();
+  }
 
   function cambiarTema() {
     tema = tema === "dark" ? "light" : "dark";
@@ -48,33 +63,41 @@
     href === "/" ? page.url.pathname === "/" : page.url.pathname.startsWith(href) || (href === "/dias" && page.url.pathname.startsWith("/dia/"));
 </script>
 
+<svelte:window onkeydown={teclado} />
+<Avisos />
+
 {#if enBiblioteca}
   <main class="sola">{@render children()}</main>
 {:else}
 <div class="app">
   <aside class="nav">
-    <div class="brand"><span class="mark">{curso.siglas}</span>{curso.datos.nombre}</div>
+    <div class="brand"><span class="mark">{curso.siglas}</span><span class="txt">{curso.datos.nombre}</span></div>
     <a class="biblio" href="/biblioteca" title="Volver a la biblioteca de academias">
       <Bandera codigo={banderas.origen} ancho={22} /><span>→</span><Bandera codigo={banderas.objetivo} ancho={22} />
       <span class="txt">Biblioteca</span>
     </a>
     {#each nav as n}
-      <a href={n.href} class:on={activo(n.href)}>
+      <a href={n.href} title={n.label} aria-current={activo(n.href) ? "page" : undefined} class:on={activo(n.href)}>
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">{@html n.icon}</svg>
-        {n.label}
+        <span class="txt">{n.label}</span>
         {#if n.href === "/repaso" && repaso.pendientes}<span class="badge" title="Tarjetas que tocan hoy">{repaso.pendientes}</span>{/if}
       </a>
     {/each}
     <div class="spacer"></div>
-    <button class="theme-btn" onclick={cambiarTema}>
+    <button class="theme-btn" title="Atajos (Ctrl+?)" onclick={() => atajos?.abrir()}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2" /><path d="M6 9h.01M10 9h.01M14 9h.01M18 9h.01M7 15h10" /></svg>
+      <span class="txt">Atajos</span>
+    </button>
+    <button class="theme-btn" title={tema === "dark" ? "Modo claro" : "Modo oscuro"} onclick={cambiarTema}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z" /></svg>
-      {tema === "dark" ? "Modo claro" : "Modo oscuro"}
+      <span class="txt">{tema === "dark" ? "Modo claro" : "Modo oscuro"}</span>
     </button>
   </aside>
   <main bind:this={principal}>
     {@render children()}
   </main>
   <Buscador raiz={principal} />
+  <Atajos bind:this={atajos} />
 </div>
 {/if}
 
@@ -93,4 +116,15 @@
   main.sola { margin: 0 auto; max-width: 1180px; }
   .nav a.biblio { gap: 6px; margin-bottom: 12px; border: 1px solid var(--line); font-size: 13px; }
   .biblio .txt { margin-left: 4px; }
+  /* Ventana estrecha o app muy agrandada: la barra se queda en los iconos. */
+  @media (max-width: 860px) {
+    .app { grid-template-columns: 64px minmax(0, 1fr); }
+    .nav { padding: 16px 8px; overflow-y: auto; }
+    .nav a, .theme-btn { justify-content: center; position: relative; }
+    .brand { padding: 0 0 12px; justify-content: center; }
+    .txt { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+    .nav a.biblio { flex-direction: column; }
+    .badge { position: absolute; top: 0; right: 0; margin: 0; padding: 0 5px; }
+    main { padding: 20px 20px 60px; overflow-x: clip; }
+  }
 </style>

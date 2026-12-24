@@ -85,6 +85,16 @@ pub fn resumen(dir: &Path) -> Value {
     let id = dir.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
     let dias = repo::listar_dias(dir).map(|v| v.len()).unwrap_or(0);
     let e = estado(&a).to_string();
+    // Academias de antes o hechas a mano sin `banderas`: las de sus idiomas.
+    for (lado, k) in [("origen", "origen"), ("objetivo", "objetivo")] {
+        if a["banderas"][lado].as_str().unwrap_or("").is_empty() {
+            let b = bandera(a[k]["codigo"].as_str().unwrap_or("")).to_string();
+            if !a["banderas"].is_object() {
+                a["banderas"] = json!({});
+            }
+            a["banderas"][lado] = json!(b);
+        }
+    }
     let o = a.as_object_mut().expect("academia.json es un objeto");
     o.insert("id".into(), json!(id));
     o.insert("ruta".into(), json!(dir.display().to_string()));
@@ -630,5 +640,14 @@ mod tests {
         let a = leer(&d.join(ARCHIVO)).unwrap();
         assert_eq!(a["estado"], "lista");
         assert_eq!(a["nivel"]["inicio"], "A2");
+    }
+
+    #[test]
+    fn una_academia_sin_banderas_las_toma_de_sus_idiomas() {
+        let d = tmp("sin-banderas");
+        fs::write(d.join(ARCHIVO), r#"{ "origen": { "codigo": "es" }, "objetivo": { "codigo": "en" }, "banderas": { "origen": "mx" } }"#).unwrap();
+        let r = resumen(&d);
+        assert_eq!(r["banderas"]["origen"], "mx");
+        assert_eq!(r["banderas"]["objetivo"], "gb");
     }
 }
